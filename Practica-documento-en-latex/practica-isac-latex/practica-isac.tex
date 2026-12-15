@@ -1,0 +1,80 @@
+% Created 2026-12-15 Tue 16:29
+% Intended LaTeX compiler: pdflatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{wrapfig}
+\usepackage{rotating}
+\usepackage[normalem]{ulem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{capt-of}
+\usepackage{hyperref}
+\usepackage[margin=2cm]{geometry}
+\renewcommand{\encodingdefault}{OT1}
+\usepackage{float}
+\floatstyle{plain}
+\restylefloat{table}
+\hypersetup{hidelinks}
+\author{Zhongting Hu, Wei He, Xiaoqiang Hong, Jie Ji, Zhihe Shen}
+\date{May 23, 2016}
+\title{Numerical analysis on the cooling performance of a ventilated Trombe wall combined with venetian blinds in an office building}
+\hypersetup{
+ pdfauthor={Zhongting Hu, Wei He, Xiaoqiang Hong, Jie Ji, Zhihe Shen},
+ pdftitle={Numerical analysis on the cooling performance of a ventilated Trombe wall combined with venetian blinds in an office building},
+ pdfkeywords={},
+ pdfsubject={},
+ pdfcreator={},
+ pdflang={English}}
+\begin{document}
+
+\maketitle
+\section{Introduction}
+\label{sec:orgc795300}
+We need to actively seek renewable energy technology to relieve
+building energy consumption \cite{ghalamchi2015}
+
+Trombe wall is a sustainable architectural technology of the solar
+energy utilization for space heating and ventilation
+\cite{hirunlabh1999,jaber2011}.
+\section{Methodology}
+\label{sec:org2927669}
+\subsection{Modeling of massive wall}
+\label{sec:orgb81f36c}
+The heat flux through the massive wall is determined by the
+one-dimensional along its thickness, and the energy balance equation
+is:
+
+\begin{equation}
+  \frac{\partial T_w}{\partial t}
+  = \frac{\lambda_w}{\rho_w c_w}\frac{\partial^2 T_w}{\partial^2 X}
+\end{equation}
+\section{Results}
+\label{sec:orgae355fe}
+The properties of the core material are shown in table \ref{tab:orgc360072}. The
+root mean square error (RMSE) is
+
+\begin{equation}
+  \mathrm{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{m}(T_{sim,i}-T_{exp_i})^2}
+\end{equation}
+
+\begin{table}[H]
+\caption{\label{tab:orgc360072}Properties of the core materials}
+\centering
+\begin{tabular}{ccc}
+\hline
+\textbf{Materials} & \textbf{Thermal conductivity} (\(\mathrm{W/mK}^{-1}\)) & \textbf{Density} (\(\mathrm{kg/m}^3\))\\
+\hline
+Red brick 1120 & 0.405 & 1120\\
+Red brick 1760 & 0.78 & 1760\\
+Concrete block & 0.33 & 1440\\
+\hline
+\end{tabular}
+\end{table}
+
+\bibliographystyle{unsrt}
+\bibliography{referencias}
+\end{document}

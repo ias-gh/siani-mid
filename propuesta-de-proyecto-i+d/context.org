@@ -1,0 +1,12 @@
+* Enunciado tarea
+Se trata de presentar una propuesta preliminar de un proyecto de I+D+i
+siguiendo las indicaciones establecidas en el tema. La propuesta puede
+estar vinculada a un proyecto de I+D relacionado con el TFM, una
+propuesta de beca de investigación o una actividad a desarrollar en el
+marco de una empresa de base tecnológica. Tendrá la consideración de
+trabajo de curso obligatorio.
+
+Debe ser una propuesta borrador orientativa, a modo de resumen
+ejecutivo, que permita centrar los objetivos, el contexto y el plan de
+tareas. La definitiva se presentará y defenderá en la última semana de
+curso.

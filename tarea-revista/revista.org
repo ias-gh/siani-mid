@@ -1,0 +1,31 @@
+#+TITLE: Revista propuesta para publicar el estudio de una arquitectura Common Lisp en FPGA
+#+LANGUAGE: es
+#+OPTIONS: toc:nil num:nil author:nil date:nil
+#+LATEX_CLASS_OPTIONS: [11pt,a4paper]
+#+LATEX_HEADER: \usepackage[margin=3cm]{geometry}
+#+LATEX_HEADER: \hypersetup{colorlinks=true,urlcolor=blue}
+
+* Revista seleccionada
+
+/ACM Transactions on Reconfigurable Technology and Systems/ (TRETS)
+
+| ISSN impreso | ISSN electrónico | Journal Impact Factor (JIF), 2025 |
+|--------------+------------------+-----------------------------------|
+| 1936-7406    | 1936-7414        |                               3,0 |
+
+* Relación con la línea de investigación
+
+TRETS publica investigaciones sobre la arquitectura y el uso de sistemas
+reconfigurables. El artículo propuesto aprovecharía la reconfiguración
+de una FPGA para comparar versiones de un mismo procesador con y sin
+dos mecanismos de apoyo a Common Lisp: la comprobación de tipos por
+hardware y una barrera de escritura para la recolección generacional de
+basura. Al ejecutar los mismos programas en cada configuración, se
+podría determinar cuánto aporta cada mecanismo al rendimiento, cómo
+afecta a las pausas de recolección y cuántos recursos de la FPGA consume.
+
+* Fuentes
+
+- [[https://trets.cse.sc.edu/tretscall.php][TRETS — ámbito editorial de la revista]].
+- [[https://portal.issn.org/resource/ISSN/1936-7406][Portal ISSN — edición impresa]] y [[https://portal.issn.org/resource/ISSN/1936-7414][edición electrónica]].
+- [[https://iris.urv.cat/en/ipublic/source/619995][Universitat Rovira i Virgili — evolución anual del factor de impacto de TRETS]].

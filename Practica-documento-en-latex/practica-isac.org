@@ -11,14 +11,22 @@
 #+LATEX_HEADER: \floatstyle{plain}
 #+LATEX_HEADER: \restylefloat{table}
 #+LATEX_HEADER: \hypersetup{hidelinks}
+#+BIBLIOGRAPHY: referencias.bib
+#+CITE_EXPORT: bibtex unsrt
 
 * Introduction
-We need to actively seek renewable energy technology to relieve building energy consumption \cite{ghalamchi2015}.
-Trombe wall is a sustainable architectural technology of the solar energy utilization for space heating and ventilation \cite{jaber2011,hirunlabh1999}.
+We need to actively seek renewable energy technology to relieve
+building energy consumption [cite:@ghalamchi2015]
+
+Trombe wall is a sustainable architectural technology of the solar
+energy utilization for space heating and ventilation
+[cite:@hirunlabh1999; @jaber2011].
 
 * Methodology
 ** Modeling of massive wall
-The heat flux through the massive wall is determined by the one-dimensional along its thickness, and the energy balance equation is:
+The heat flux through the massive wall is determined by the
+one-dimensional along its thickness, and the energy balance equation
+is:
 
 \begin{equation}
   \frac{\partial T_w}{\partial t}
@@ -26,7 +34,8 @@ The heat flux through the massive wall is determined by the one-dimensional alon
 \end{equation}
 
 * Results
-The properties of the core material are shown in table [[materiales]]. The root mean square error (RMSE) is
+The properties of the core material are shown in table [[materiales]]. The
+root mean square error (RMSE) is
 
 \begin{equation}
   \mathrm{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{m}(T_{sim,i}-T_{exp_i})^2}
@@ -43,21 +52,4 @@ The properties of the core material are shown in table [[materiales]]. The root 
 | Concrete block |                                            0.33 |                            1440 |
 |----------------+-------------------------------------------------+---------------------------------|
 
-#+BEGIN_EXPORT latex
-\begin{thebibliography}{9}
-\bibitem{ghalamchi2015}
-Ghalamchi M and Kasaeian A. Experimental study of geometrical and climate effects on the performance of a small solar chimney.
-\newblock
-\textit{Renewable and Sustainable Energy Reviews}, 43:425--431, 2015.
-
-\bibitem{jaber2011}
-Jaber S and Ajib S. Optimum design of trombe wall system in mediterranean region.
-\newblock
-\textit{Solar Energy}, 85(9):1891--1898, 2011.
-
-\bibitem{hirunlabh1999}
-Hirunlabh J, Kongduang W, Namprakai P, and Khedari J. Study of natural ventilation of houses by a metallic solar wall under tropical climate.
-\newblock
-\textit{Renewable Energy}, 18(1):109--119, 1999.
-\end{thebibliography}
-#+END_EXPORT
+#+PRINT_BIBLIOGRAPHY:
