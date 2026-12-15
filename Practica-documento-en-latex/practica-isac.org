@@ -1,0 +1,63 @@
+#+TITLE: Numerical analysis on the cooling performance of a ventilated Trombe wall combined with venetian blinds in an office building
+#+AUTHOR: Zhongting Hu, Wei He, Xiaoqiang Hong, Jie Ji, Zhihe Shen
+#+DATE: May 23, 2016
+#+LANGUAGE: en
+#+OPTIONS: toc:nil num:t
+#+LATEX_CLASS: article
+#+LATEX_CLASS_OPTIONS: [11pt,a4paper]
+#+LATEX_HEADER: \usepackage[margin=2cm]{geometry}
+#+LATEX_HEADER: \renewcommand{\encodingdefault}{OT1}
+#+LATEX_HEADER: \usepackage{float}
+#+LATEX_HEADER: \floatstyle{plain}
+#+LATEX_HEADER: \restylefloat{table}
+#+LATEX_HEADER: \hypersetup{hidelinks}
+
+* Introduction
+We need to actively seek renewable energy technology to relieve building energy consumption \cite{ghalamchi2015}.
+Trombe wall is a sustainable architectural technology of the solar energy utilization for space heating and ventilation \cite{jaber2011,hirunlabh1999}.
+
+* Methodology
+** Modeling of massive wall
+The heat flux through the massive wall is determined by the one-dimensional along its thickness, and the energy balance equation is:
+
+\begin{equation}
+  \frac{\partial T_w}{\partial t}
+  = \frac{\lambda_w}{\rho_w c_w}\frac{\partial^2 T_w}{\partial^2 X}
+\end{equation}
+
+* Results
+The properties of the core material are shown in table [[materiales]]. The root mean square error (RMSE) is
+
+\begin{equation}
+  \mathrm{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{m}(T_{sim,i}-T_{exp_i})^2}
+\end{equation}
+
+#+NAME: materiales
+#+CAPTION: Properties of the core materials
+#+ATTR_LATEX: :align ccc :placement [H]
+|----------------+-------------------------------------------------+---------------------------------|
+| *Materials*    | *Thermal conductivity* (\(\mathrm{W/mK}^{-1}\)) | *Density* (\(\mathrm{kg/m}^3\)) |
+|----------------+-------------------------------------------------+---------------------------------|
+| Red brick 1120 |                                           0.405 |                            1120 |
+| Red brick 1760 |                                            0.78 |                            1760 |
+| Concrete block |                                            0.33 |                            1440 |
+|----------------+-------------------------------------------------+---------------------------------|
+
+#+BEGIN_EXPORT latex
+\begin{thebibliography}{9}
+\bibitem{ghalamchi2015}
+Ghalamchi M and Kasaeian A. Experimental study of geometrical and climate effects on the performance of a small solar chimney.
+\newblock
+\textit{Renewable and Sustainable Energy Reviews}, 43:425--431, 2015.
+
+\bibitem{jaber2011}
+Jaber S and Ajib S. Optimum design of trombe wall system in mediterranean region.
+\newblock
+\textit{Solar Energy}, 85(9):1891--1898, 2011.
+
+\bibitem{hirunlabh1999}
+Hirunlabh J, Kongduang W, Namprakai P, and Khedari J. Study of natural ventilation of houses by a metallic solar wall under tropical climate.
+\newblock
+\textit{Renewable Energy}, 18(1):109--119, 1999.
+\end{thebibliography}
+#+END_EXPORT
