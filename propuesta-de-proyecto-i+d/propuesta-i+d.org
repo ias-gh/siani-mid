@@ -7,15 +7,19 @@
 #+LATEX_CLASS: article
 #+LATEX_CLASS_OPTIONS: [11pt,a4paper]
 #+LATEX_HEADER: \usepackage[spanish,es-nodecimaldot,es-noshorthands]{babel}
-#+LATEX_HEADER: \usepackage[margin=22mm]{geometry}
+#+LATEX_HEADER: \usepackage[hmargin=22mm,vmargin=20mm]{geometry}
 #+LATEX_HEADER: \usepackage{microtype}
 #+LATEX_HEADER: \usepackage{enumitem}
 #+LATEX_HEADER: \setlist[enumerate]{itemsep=2pt}
+#+LATEX_HEADER: \usepackage{booktabs,float,tabularx}
+#+LATEX_HEADER: \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+#+LATEX_HEADER: \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+#+LATEX_HEADER: \renewcommand{\arraystretch}{1.08}
 #+LATEX_HEADER: \hypersetup{hidelinks}
 #+LATEX_HEADER: \author{}
 
 #+begin_abstract
-Se propone determinar en qué condiciones un procesador RISC-V de 32 bits con asistencia para valores Lisp etiquetados aventaja al mismo núcleo al ejecutar las operaciones por software. El prototipo incorporará aritmética con comprobación de tipos, acceso a listas y una barrera de escritura para la recolección generacional. En una misma FPGA se compararán dos configuraciones funcionalmente equivalentes en tiempo, tamaño de código, recursos lógicos y energía dinámica estimada por ejecución. Se medirá por separado el efecto de cada grupo de instrucciones. En nueve meses se prevé obtener un prototipo y un protocolo reproducible que permitan valorar los beneficios y costes, incluso si la extensión no resulta ventajosa. El presupuesto directo estimado es de 1.300 EUR.
+Se propone determinar en qué condiciones un procesador RISC-V de 32 bits con asistencia para valores Lisp etiquetados aventaja al mismo núcleo al ejecutar las operaciones por software. El prototipo incorporará aritmética con comprobación de tipos, acceso a listas y una barrera de escritura para la recolección generacional. En una misma FPGA se compararán dos configuraciones funcionalmente equivalentes en tiempo, tamaño de código, recursos lógicos y energía dinámica estimada por ejecución. Se medirá por separado el efecto de cada grupo de instrucciones. En nueve meses se prevé obtener un prototipo y un protocolo reproducible que permitan valorar los beneficios y costes, incluso si la extensión no resulta ventajosa. Se prevé un equipo de cinco perfiles con una dedicación conjunta de 14 meses-persona aportada por el centro. El presupuesto directo estimado es de 1.300 EUR.
 #+end_abstract
 
 * Antecedentes
@@ -47,22 +51,78 @@ Una extensión acotada de un núcleo abierto permite contrastar los beneficios a
 3. *O3.* Cuantificar el rendimiento, el tamaño del código, los recursos de FPGA y la energía estimada; separar la contribución de cada asistencia.
 4. *O4.* Documentar los límites de la comparación y preparar los resultados y artefactos para su difusión.
 
+* Equipo y medios
+
+** Composición y responsabilidades
+
+Se plantea un proyecto de nueve meses en un único centro universitario de acogida. Se propone su adscripción al área TIC, subárea INF (Ciencias de la computación y tecnología informática), según la clasificación de las diapositivas docentes. El equipo de investigación estaría integrado por personal doctor del centro. Se describen perfiles hipotéticos cuya adscripción, disponibilidad y dotación se confirmarían antes del inicio.
+
+#+CAPTION: Composición del equipo y reparto de responsabilidades.
+#+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}lP{0.31\linewidth}Y@{} :placement [H] :booktabs t :font \small
+| Código | Perfil y adscripción | Responsabilidad |
+|--------+---------------------+-----------------|
+| IP | Investigador principal. Equipo de investigación | Dirección científica, protocolo y criterios de aceptación (O1); interpretación y validación de las conclusiones (O3). Representación del equipo y autorización de cambios y gastos. |
+| HW | Personal investigador en arquitectura digital. Equipo de investigación | Diseño RTL, síntesis e integración en FPGA (O2). |
+| SW | Personal investigador en sistemas de ejecución. Equipo de investigación | Intérprete, recolector, referencia por software y adaptación de cargas (O2). |
+| VAL | Personal de verificación y análisis experimental. Equipo de trabajo | Pruebas independientes de los desarrollos RTL y del intérprete; campañas de medida, análisis y documentación de datos (O3 y O4). |
+| LAB | Personal técnico de laboratorio. Equipo de trabajo | Compra y custodia de equipos, preparación del banco de pruebas, reservas y registro de incidencias (O2 y O3). |
+
+El esfuerzo total equivale a 1,56 personas a jornada completa de media durante nueve meses. El reparto separa los dos desarrollos (HW y SW), su verificación (VAL) y el apoyo de laboratorio (LAB). El IP dirige el diseño experimental y participa en la interpretación de resultados.
+
+** Medios y aportaciones del centro
+
+Se prevé usar un banco compartido de electrónica digital y una estación de trabajo del centro, con acceso reservado en M7 y M8 para integración y ensayos. El centro aportaría los cinco perfiles mediante asignación interna de horas, así como el espacio, el repositorio de trabajo y, si se realiza una medida auxiliar en placa, el acceso a instrumental. Antes del arranque, el IP confirmará dichas aportaciones con el centro y LAB tramitará las reservas. La compra se limita al equipo específico del prototipo.
+
 * Planificación y cronograma
 
-Se propone una ejecución individual con supervisión académica y una revisión al cierre de cada hito. Los meses se cuentan desde el inicio del proyecto y son independientes del calendario de entrega de la asignatura. Siguiendo la planificación por etapas y entregables de PRINCE2 ([[prince][12]]), las decisiones de continuidad se vinculan a resultados comprobables.
+Los meses se cuentan desde el inicio del proyecto y son independientes del calendario de entrega de la asignatura. Siguiendo la planificación por etapas y entregables de PRINCE2 ([[prince][12]]), las decisiones de continuidad se vinculan a resultados comprobables.
 
-#+ATTR_LATEX: :align llccccccccc :center t :float nil
-| Tarea                     | Objetivo | M1 | M2 | M3 | M4 | M5 | M6 | M7 | M8 | M9 |
-|---------------------------+----------+----+----+----+----+----+----+----+----+----|
-| T1. Revisión y diseño     | O1    | X  | X  |    |    |    |    |    |    |    |
-| T2. Referencia software   | O2    |    |    | X  | X  |    |    |    |    |    |
-| T3. Desarrollo RTL        | O2    |    |    |    |    | X  | X  |    |    |    |
-| T4. Integración           | O2    |    |    |    |    |    |    | X  |    |    |
-| T5. Experimentación       | O3    |    |    |    |    |    |    |    | X  |    |
-| T6. Análisis y difusión   | O3/O4 |    |    |    |    |    |    |    |    | X  |
+** Calendario y dependencias
 
-*T1 → T2 → T3 → T4 → T5 → T6.* Antes de autorizar la compra, se verificará el arranque en simulación: diálogo por UART con el intérprete mínimo y evaluación de una expresión con enteros y listas. Al término de T2 se exigirá que el control reproduzca los resultados de referencia y se ejecute en placa. T3 entregará las pruebas de cada instrucción; T4, la equivalencia funcional y dos diseños con temporización válida a una frecuencia común. Tras T5 se archivarán los datos brutos y los informes de implementación. T6 concluirá con la memoria, el paquete de reproducción y un manuscrito o comunicación.
+#+CAPTION: Cronograma de ejecución por tarea, objetivo y perfil responsable.
+#+ATTR_LATEX: :align @{}lllccccccccc@{} :placement [H] :booktabs t :font \small
+| Tarea                   | Obj.  | Resp. | M1 | M2 | M3 | M4 | M5 | M6 | M7 | M8 | M9 |
+|-------------------------+-------+-------+----+----+----+----+----+----+----+----+----|
+| T1. Revisión y diseño   | O1    | IP    | X  | X  |    |    |    |    |    |    |    |
+| T2. Referencia software | O2    | SW    |    |    | X  | X  |    |    |    |    |    |
+| T3. Desarrollo RTL     | O2    | HW    |    |    |    | X  | X  | X  |    |    |    |
+| T4. Integración         | O2    | HW    |    |    |    |    |    |    | X  |    |    |
+| T5. Experimentación    | O3    | VAL   |    |    |    |    |    |    |    | X  |    |
+| T6. Análisis y difusión | O3/O4 | IP    |    |    |    |    |    |    |    |    | X  |
 
+La aprobación del diseño en M2 habilita T2 y T3. En M4 se podrá adelantar la preparación de módulos RTL a partir del contrato acordado en T1; para validar su comportamiento se utilizará la referencia de T2 una vez cerrada. La integración depende de T2 y T3, y precede a la campaña de ensayos. T6 parte de los datos archivados en T5.
+
+** Dedicación por tarea
+
+Un mes-persona (MP) equivale a un mes de trabajo a jornada completa. El esfuerzo se concentra en el desarrollo software durante M3 y M4, el desarrollo RTL de M4 a M6 y la validación experimental en M8. Los 14 MP incluyen las revisiones y la preparación de entregables.
+
+#+CAPTION: Distribución del esfuerzo previsto, en meses-persona.
+#+ATTR_LATEX: :align @{}lrrrrrr@{} :placement [H] :booktabs t
+| Tarea |    IP |    HW |    SW |   VAL |   LAB |   Total |
+|-------+-------+-------+-------+-------+-------+---------|
+| T1    |   0,6 |   0,5 |   0,5 |   0,2 |   0,2 |     2,0 |
+| T2    |   0,2 |   0,2 |   1,8 |   0,5 |   0,3 |     3,0 |
+| T3    |   0,3 |   2,0 |   0,3 |   0,3 |   0,1 |     3,0 |
+| T4    |   0,3 |   0,6 |   0,5 |   0,5 |   0,4 |     2,3 |
+| T5    |   0,3 |   0,2 |   0,2 |   1,0 |   0,3 |     2,0 |
+| T6    |   0,5 |   0,1 |   0,2 |   0,7 |   0,2 |     1,7 |
+|-------+-------+-------+-------+-------+-------+---------|
+| Total | *2,2* | *3,6* | *3,5* | *3,2* | *1,5* | *14,0* |
+
+** Hitos, entregables y seguimiento
+
+#+CAPTION: Hitos y evidencia requerida para su aceptación.
+#+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}lcP{0.23\linewidth}Y@{} :placement [H] :booktabs t :font \small
+| Hito | Mes | Entregable | Criterio de aceptación |
+|------+-----+------------+------------------------|
+| H1 | M2 | Especificación y protocolo (T1) | Contrato de instrucciones aprobado. Antes de autorizar la compra, arranque en simulación con diálogo por UART y evaluación de una expresión con enteros y listas. |
+| H2 | M4 | Referencia software (T2) | El control reproduce los resultados esperados y se ejecuta en placa. |
+| H3 | M6 | RTL y banco de pruebas (T3) | Pruebas de cada instrucción y registro de resultados. |
+| H4 | M7 | Prototipo integrado (T4) | Equivalencia funcional y temporización válida en las dos configuraciones a frecuencia común. Si procede, revisión formal del alcance. |
+| H5 | M8 | Datos de los ensayos (T5) | Archivo de datos brutos, trazas e informes de implementación. |
+| H6 | M9 | Memoria y materiales de difusión (T6) | Entrega del paquete de reproducción y de un manuscrito o comunicación. |
+
+Se celebrará una revisión de avance quincenal y se cerrará cada hito mediante acta. La persona responsable de cada tarea presentará la evidencia; otra persona del equipo la revisará y el IP aprobará el hito o acordará medidas correctoras. Cuando el entregable dependa del IP, VAL revisará la evidencia experimental. En cada cierre mensual se compararán los MP consumidos, el gasto comprometido y el estado de los entregables con la previsión. Se registrarán las incidencias, los cambios y su efecto en el calendario y el presupuesto.
 * Metodología
 
 ** Diseño e implementación (T1 a T3)
@@ -91,6 +151,15 @@ Como criterio preliminar de interés práctico se propone que la media geométri
 
 Si la integración de memoria compromete el cierre de tiempos, se validarán primero las primitivas aritméticas y de lista y se permitirá una etapa adicional en la barrera. Si esta no supera las pruebas al término de T4, se mantendrá en software y se informará una comparación parcial, sin atribuirle mejoras. Si no se dispone de placa, se entregarán ciclos de simulación e informes de implementación, identificados como tales. Se registrarán las decisiones de alcance en cada revisión y se conservarán las pruebas fallidas que expliquen el cambio de alcance.
 
+#+CAPTION: Contingencias de organización y disponibilidad de medios.
+#+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}P{0.20\linewidth}P{0.27\linewidth}Y@{} :placement [H] :booktabs t :font \small
+| Riesgo y responsable | Señal de activación | Medida de gestión |
+|----------------------+---------------------+-------------------|
+| Demora en el equipo (LAB) | No se confirma la entrega en M3. | Consultar disponibilidad de préstamo del mismo modelo; si no hubiera placa, documentar la evaluación en simulación según la contingencia técnica. |
+| Dedicación insuficiente (IP) | No se confirma la disponibilidad de un perfil para una fase crítica. | Reasignar el apoyo entre perfiles compatibles y revisar el calendario antes de iniciar la fase; reservar a VAL la revisión de los desarrollos. |
+| Banco de pruebas no disponible (LAB) | Las franjas de M7 y M8 no están reservadas al cierre de M6. | Acordar un turno alternativo en el centro y adelantar las pruebas que puedan realizarse en simulación. |
+| Difusión fuera de plazo (IP) | No hay aceptación o el congreso queda fuera del periodo de ejecución. | Difundir el paquete y realizar un seminario interno; no comprometer el gasto de viaje. |
+
 * Plan de difusión
 
 Al cierre del proyecto se prepararán una demostración y un paquete reproducible con RTL, intérprete, pruebas, versiones, parámetros de síntesis, datos e instrucciones. Se prevé depositar una versión citable en un repositorio abierto, con licencia para el material propio y referencias a los componentes de terceros cuando no puedan redistribuirse. Como primera vía de comunicación se propone la línea de computación empotrada y reconfigurable de las [[https://sarteco.org/jornadas-sarteco/][Jornadas SARTECO]].
@@ -101,20 +170,73 @@ Se consideran tres revistas recogidas en /Journal Citation Reports/ (JCR). Se es
 - [[https://www.sciencedirect.com/journal/journal-of-systems-architecture/][/Journal of Systems Architecture/]]: estudio del codiseño del intérprete y el núcleo para un sistema empotrado.
 - [[https://www.computer.org/digital-library/journals/tc/call-for-papers-general-submissions][/IEEE Transactions on Computers/]]: evaluación más amplia de la arquitectura, con suficientes cargas y análisis de los compromisos de tiempo, recursos y energía.
 
-* Presupuesto
+** Impacto previsto e indicadores de transferencia
 
-#+ATTR_LATEX: :align llr :center t :float nil
-| Partida         | Concepto                                         | Importe (EUR) |
-|-----------------+--------------------------------------------------+---------------|
-| Inventariable   | Placa FPGA, alimentación y cableado              |           350 |
-| Instrumentación | Analizador lógico USB para UART y señales        |            50 |
-| Herramientas    | GCC, Verilator y edición sin coste de Vivado     |             0 |
-| Difusión        | Inscripción (250) y viaje y estancia (650)        |           900 |
-|-----------------+--------------------------------------------------+---------------|
-| *Total directo* |                                                  |       *1.300* |
+La utilidad principal será aportar evidencia reproducible para decidir si una asistencia comparable merece el coste de integración en sistemas empotrados. El prototipo y el banco de pruebas podrán utilizarse también en docencia sobre diseño de procesadores y gestión de memoria. Se prevé una sesión de transferencia interna a cargo del IP con apoyo de HW y VAL. En el cierre se documentarán tres indicadores: un paquete reproducible depositado, una demostración interna y una comunicación o manuscrito preparado. Se informará por separado de su envío, aceptación o publicación, cuando se produzcan.
 
-Importes orientativos, sujetos a cotización. Se supone acceso a un equipo de desarrollo e instrumental de laboratorio si se decide contrastar la estimación energética con una medida en placa. La dedicación de la persona responsable y la supervisión académica se aportarán en especie. Se prevé una vía de publicación sin tasa de acceso abierto. El prototipo requiere 400 EUR de gasto directo; la partida de difusión se ejecutará según la aceptación y el calendario del evento.
+* Presupuesto y financiación
 
+** Personal aportado por el centro
+
+Se prevé cubrir los 14 MP con personal adscrito al centro. La valoración aplica un coste mensual completo por perfil (retribución y cargas de empleador) a la dedicación prevista. Las tarifas se adoptan solo para dimensionar el proyecto y se sustituirían por los costes certificados por el centro. No se imputan salarios ni nuevas contrataciones a la ayuda propuesta.
+
+#+CAPTION: Valoración del personal por perfil y fuente de financiación.
+#+ATTR_LATEX: :align @{}lrrrr@{} :placement [H] :booktabs t
+| Perfil |    MP | EUR por MP | Aporte del centro (EUR) | Ayuda (EUR) |
+|--------+-------+------------+-------------------------+-------------|
+| IP     |   2,2 |      5.000 |                  11.000 |           0 |
+| HW     |   3,6 |      4.000 |                  14.400 |           0 |
+| SW     |   3,5 |      4.000 |                  14.000 |           0 |
+| VAL    |   3,2 |      3.500 |                  11.200 |           0 |
+| LAB    |   1,5 |      3.000 |                   4.500 |           0 |
+|--------+-------+------------+-------------------------+-------------|
+| Total  | *14,0* |            |              *55.100* |         *0* |
+
+** Gastos de ejecución solicitados
+
+Los importes son estimaciones, pendientes de cotización y de las condiciones de la eventual convocatoria. LAB recabará ofertas para los dos equipos tras H1. Se presupuesta un único desplazamiento nacional para la persona que presente los resultados. El IP autorizará el gasto de difusión según la aceptación de la contribución y el calendario del evento.
+
+#+CAPTION: Detalle y justificación de los gastos directos.
+#+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}P{0.19\linewidth}Ycr@{} :placement [H] :booktabs t :font \small
+| Partida | Concepto y justificación | Tarea | Ayuda (EUR) |
+|---------+--------------------------+-------+-------------|
+| Inventariable | 1 placa FPGA, con alimentación y cableado, para ejecutar las dos configuraciones. | T2–T5 | 350 |
+| Inventariable | 1 analizador lógico USB para verificar UART y señales durante la puesta en marcha. | T2/T4 | 50 |
+| Fungible | Material de uso común aportado por el laboratorio. | T2–T5 | 0 |
+| Herramientas | GCC, Verilator y edición sin coste de Vivado. | T1–T6 | 0 |
+| Viajes y dietas | 1 desplazamiento nacional (300), 2 noches (250 en total) y dietas (100) para presentar la comunicación. | T6 | 650 |
+| Difusión | 1 inscripción en congreso (250). Se prevé una vía de publicación sin tasa de acceso abierto. | T6 | 250 |
+|---------+--------------------------+-------+-------------|
+| *Total directo* | | | *1.300* |
+
+** Resumen por fuente
+
+#+CAPTION: Resumen de financiación del escenario propuesto, en EUR.
+#+ATTR_LATEX: :align @{}lrrr@{} :placement [H] :booktabs t
+| Concepto | Aporte del centro | Ayuda solicitada | Coste valorado |
+|----------+-------------------+------------------+----------------|
+| Personal |            55.100 |                0 |         55.100 |
+| Equipamiento e instrumentación | 0 | 400 | 400 |
+| Viajes, dietas e inscripción   | 0 | 900 | 900 |
+|----------+-------------------+------------------+----------------|
+| *Total*  |        *55.100* |          *1.300* |     *56.400* |
+
+El coste valorado no incluye los medios comunes del centro ni costes indirectos. Los 400 EUR de equipamiento cubren el desembolso para el prototipo; los 900 EUR restantes se reservan para difusión. Antes de formalizar la solicitud se confirmarán la aportación del centro y la elegibilidad de las partidas.
+
+* Revisión interna de la propuesta
+
+Antes de la presentación se comprobarán los cuatro aspectos de la rúbrica de la AEI tratada en las diapositivas docentes. Se utilizará la lista como control de preparación del borrador.
+
+#+CAPTION: Comprobaciones previas a una solicitud de financiación.
+#+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}P{0.30\linewidth}Y@{} :placement [H] :booktabs t
+| Criterio | Evidencia y comprobación pendiente |
+|----------+-------------------------------------|
+| Calidad y viabilidad | Objetivos, protocolo, hitos y contingencias. Confirmar acceso al banco de pruebas. |
+| Calidad y trayectoria del equipo | Perfiles complementarios y esfuerzo asignado. Confirmar adscripciones y adjuntar los currículos en la solicitud definitiva. |
+| Impacto esperado | Paquete reproducible, demostración y vía de difusión. Identificar a los destinatarios de la sesión de transferencia. |
+| Adecuación del presupuesto | Desglose de costes y aportaciones por fuente. Sustituir estimaciones por cotizaciones y costes certificados. |
+
+#+LATEX: \clearpage
 * Bibliografía
 
 1. <<sym3600>> Moon, D. A. (1985). /Architecture of the Symbolics 3600/. 12th International Symposium on Computer Architecture, 76–83. [[https://doi.org/10.1145/327070.327133][DOI]].
