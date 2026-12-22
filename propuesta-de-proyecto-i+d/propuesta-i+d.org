@@ -1,6 +1,6 @@
 # -*- fill-column: 70 -*-
 #+TITLE: Asistencia hardware para Lisp en RISC-V
-#+SUBTITLE: Propuesta preliminar de I+D+i · Evaluación experimental sobre FPGA
+#+SUBTITLE: Propuesta preliminar de I+D+i (investigación, desarrollo e innovación)
 #+AUTHOR: Isac Añor Santana
 #+LANGUAGE: es
 #+OPTIONS: toc:nil num:2 date:nil
@@ -9,7 +9,7 @@
 #+LATEX_CLASS_OPTIONS: [11pt,a4paper]
 #+LATEX_HEADER: \usepackage{babel}
 #+LATEX_HEADER: \babelprovide[import,main]{spanish}
-#+LATEX_HEADER: \usepackage[hmargin=22mm,vmargin=20mm]{geometry}
+#+LATEX_HEADER: \usepackage[hmargin=22mm,vmargin=19mm]{geometry}
 #+LATEX_HEADER: \usepackage{microtype}
 #+LATEX_HEADER: \setlength{\emergencystretch}{2em}
 #+LATEX_HEADER: \usepackage{enumitem}
@@ -22,19 +22,20 @@
 #+LATEX_HEADER: \author{}
 
 #+begin_abstract
-Se propone determinar en qué condiciones un procesador RISC-V de 32
-bits con asistencia para valores Lisp etiquetados aventaja al mismo
-núcleo al ejecutar las operaciones por software. El prototipo
-incorporará aritmética con comprobación de tipos, acceso a listas y
-una barrera de escritura que registra referencias de objetos antiguos
-a jóvenes para facilitar la gestión automática de memoria. Se probarán
-dos configuraciones equivalentes en una misma placa con lógica
-reconfigurable (FPGA). Se compararán el tiempo, el tamaño del código,
-los recursos lógicos y la energía dinámica estimada por ejecución. Se
-medirá por separado el efecto de cada grupo de instrucciones. En nueve
-meses se prevé obtener un prototipo y un protocolo reproducible. El
-equipo previsto consta de cinco perfiles, con una dedicación conjunta
-de 14 meses-persona aportada por el centro.
+Se propone comparar dos formas de operar con valores etiquetados en
+Lisp (de /List Processor/): con asistencia del procesador y por
+software. Se usará un núcleo de 32 bits con la arquitectura abierta
+RISC-V (RISC significa /Reduced Instruction Set Computer/ y V designa
+el quinto diseño de Berkeley). Se ensayarán la aritmética con
+comprobación de tipos, el acceso a listas y una barrera de escritura
+que registra referencias de objetos antiguos a jóvenes. Las dos
+configuraciones se probarán en la misma FPGA (/Field-Programmable
+Gate Array/), un circuito de lógica reconfigurable. Se compararán
+el tiempo, el tamaño del código, los recursos lógicos y la energía
+dinámica estimada por ejecución, por grupo de instrucciones. En
+nueve meses se prevé obtener un prototipo y un protocolo reproducible.
+El equipo previsto consta de cinco perfiles, con una dedicación de 14
+meses-persona aportada por el centro.
 #+end_abstract
 
 * Introducción y antecedentes
@@ -141,42 +142,52 @@ referencias de objetos antiguos a jóvenes.
 
 ** Estado del arte
 
-Dos diseños actuales usan etiquetas para proteger accesos a la
-memoria. Arm MTE (/Memory Tagging Extension/) compara la etiqueta del
-puntero con la del bloque al que se accede. CHERI usa etiquetas para
-identificar referencias que incluyen límites y permisos, llamadas
-/capacidades/, y evitar que se fabriquen con escrituras ordinarias
-([[mte][6]], [[cheri][7]]). En el prototipo, en cambio, la etiqueta
-describe el tipo del valor para ejecutar una operación Lisp y se
-almacena en los bits bajos de la propia palabra.
+En los sistemas de protección de memoria, una etiqueta puede ayudar a
+comprobar si un acceso es válido. Con Arm MTE (/Memory Tagging
+Extension/) cada bloque de memoria de 16 bytes tiene una etiqueta,
+y el puntero lleva otra. Al leer o escribir, el procesador las
+compara. Si se libera un bloque y se reutiliza con otra etiqueta, una
+referencia anterior al bloque puede provocar un aviso o una excepción
+([[mte][6]]).
 
-El grupo de RISC-V para lenguajes dinámicos ha estudiado el
-enmascarado de bits altos de punteros y las barreras de recolección
-([[jext][8]]). El enmascarado facilita el uso de metadatos en una
-referencia, pero no sustituye la comprobación de tipo o de
-desbordamiento en una operación aritmética. Se utilizarán los códigos
-reservados para extensiones propias de RISC-V
-([[riscv][9]]). Con ello se podrá ensayar un contrato de instrucciones
-adaptado a un intérprete concreto sin presuponer la adopción de una
-interfaz común a todos los lenguajes dinámicos.
+CHERI (/Capability Hardware Enhanced RISC Instructions/) usa
+/capacidades/: referencias que, además de la dirección, indican qué
+rango de memoria se puede usar y con qué permisos, por ejemplo, solo
+para lectura. Una etiqueta protegida indica si la capacidad es válida.
+Escribir los bits de una capacidad como datos ordinarios no le otorga
+esa validez ([[cheri][7]]). En el prototipo Lisp, en cambio, los bits
+bajos de cada palabra indican si el valor es un entero, una referencia
+u otro tipo. La etiqueta sirve para interpretar el valor, no para
+conceder permisos de acceso a memoria.
 
-Maas y colaboradores evaluaron en FPGA un acelerador de trazado
-integrado en un sistema en chip Rocket Chip para un entorno Java
-([[maas][10]]). Su diseño recorre las referencias cuando se recoge la
-basura. La barrera propuesta interviene antes, al registrar cambios
-mientras se ejecuta el programa. Al mantener el trazado en software,
-se podrá medir qué aporta la barrera sin cambiar el recolector. Los
-resultados del acelerador de Java no permiten predecir el coste de
-asistir esta operación más acotada.
+La iniciativa J de RISC-V estudia cómo facilitar la ejecución de
+lenguajes dinámicos ([[jext][8]]). Una de las técnicas es el
+enmascarado de punteros: el procesador ignora ciertos bits altos al
+calcular la dirección, de modo que el software puede guardar allí
+información adicional. También se han estudiado las escrituras que
+conviene registrar para el recolector. Estos trabajos no definen, por
+ejemplo, qué debe hacer una suma Lisp si recibe un operando de otro
+tipo o si el resultado desborda. El prototipo identificará las nuevas
+instrucciones con códigos que RISC-V reserva para extensiones propias
+([[riscv][9]]), sin modificar las instrucciones estándar.
 
-También se han considerado otras formas de intervenir en la ejecución
-de Lisp. Un sistema como Mezzano lleva el lenguaje a la capa de
-sistema operativo sobre hardware convencional ([[mezzano][11]]).
-Un coprocesador para cargas simbólicas trasladaría trabajo a una
-unidad separada e introduciría el coste de comunicar con ella. Ambas
-opciones responden a preguntas distintas. Para medir qué aporta la
-asistencia a operaciones pequeñas y frecuentes conviene mantener el
-intérprete en el mismo núcleo y modificar solo sus primitivas.
+Maas y colaboradores ensayaron un acelerador de recolección para Java
+cerca del controlador de memoria. Usaron Rocket Chip, un generador de
+sistemas RISC-V, para construir el prototipo en FPGA ([[maas][10]]).
+Durante el marcado, el acelerador sigue referencias para localizar los
+objetos accesibles sin que el núcleo tenga que recorrerlos. La barrera
+propuesta actúa en otro momento: registra ciertas escrituras mientras
+se ejecuta Lisp, para que el recolector sepa qué tarjetas revisar
+después. El trazado se hará por software en las dos variantes, de modo
+que se pueda medir el aporte específico del registro.
+
+Mezzano explora otra vía: es un sistema operativo escrito en Common
+Lisp que incorpora su propio recolector generacional y se ejecuta en
+procesadores convencionales ([[mezzano][11]]). Un coprocesador para
+cálculo simbólico seguiría una vía distinta: trasladaría operaciones
+a una unidad separada y habría que comunicarle los datos y recuperar
+los resultados. En esta propuesta el intérprete sigue en el mismo
+núcleo y se acortan operaciones pequeñas que ejecuta con frecuencia.
 
 ** Cuestión abierta, contribución y alcance
 
@@ -254,22 +265,22 @@ valorará con los criterios de la metodología.
 ** Composición y responsabilidades
 
 Se plantea un proyecto de nueve meses en un único centro universitario
-de acogida. Se propone su adscripción al área TIC, subárea INF
-(Ciencias de la computación y tecnología informática), según la
-clasificación de las diapositivas docentes. El equipo de investigación
-estaría integrado por personal doctor del centro. Se describen
-perfiles hipotéticos cuya adscripción, disponibilidad y dotación se
-confirmarían antes del inicio.
+de acogida. Según la clasificación de la AEI (Agencia Estatal de
+Investigación), se propone el área TIC (Tecnologías de la información
+y de las comunicaciones) y la subárea INF (Ciencias de la computación
+y tecnología informática). El equipo de investigación estaría
+integrado por personal doctor del centro. Se confirmarían la
+adscripción, la disponibilidad y la dotación antes del inicio.
 
 #+CAPTION: Composición del equipo y reparto de responsabilidades.
 #+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}lP{0.31\linewidth}Y@{} :placement [H] :booktabs t :font \small
 | Código | Perfil y adscripción | Responsabilidad |
 |--------+---------------------+-----------------|
 | IP | Investigador principal. Equipo de investigación | Dirección científica, protocolo y criterios de aceptación (O1); interpretación y validación de las conclusiones (O3). Representación del equipo y autorización de cambios y gastos. |
-| HW | Personal investigador en arquitectura digital. Equipo de investigación | Diseño del circuito a nivel de transferencia entre registros (RTL), síntesis e integración en FPGA (O2). |
-| SW | Personal investigador en sistemas de ejecución. Equipo de investigación | Intérprete, recolector, referencia por software y adaptación de cargas (O2). |
-| VAL | Personal de verificación y análisis experimental. Equipo de trabajo | Pruebas independientes de los desarrollos RTL y del intérprete; campañas de medida, análisis y documentación de datos (O3 y O4). |
-| LAB | Personal técnico de laboratorio. Equipo de trabajo | Compra y custodia de equipos, preparación del banco de pruebas, reservas y registro de incidencias (O2 y O3). |
+| HW | Desarrollo de hardware. Equipo de investigación | Diseño del circuito a nivel de transferencia entre registros (RTL, /Register-Transfer Level/), síntesis e integración en FPGA (O2). |
+| SW | Desarrollo de software. Equipo de investigación | Intérprete, recolector, referencia por software y adaptación de cargas (O2). |
+| VAL | Validación experimental. Equipo de trabajo | Pruebas independientes de los desarrollos RTL y del intérprete; campañas de medida, análisis y documentación de datos (O3 y O4). |
+| LAB | Apoyo de laboratorio. Equipo de trabajo | Compra y custodia de equipos, preparación del banco de pruebas, reservas y registro de incidencias (O2 y O3). |
 
 El esfuerzo total equivale a 1,56 personas a jornada completa de media
 durante nueve meses. El reparto separa los dos desarrollos (HW y SW),
@@ -279,20 +290,20 @@ diseño experimental y participa en la interpretación de resultados.
 ** Medios y aportaciones del centro
 
 Se prevé usar un banco compartido de electrónica digital y una
-estación de trabajo del centro, con acceso reservado en M7 y M8 para
-integración y ensayos. El centro aportaría los cinco perfiles mediante
-asignación interna de horas, así como el espacio, el repositorio de
-trabajo y, si se realiza una medida auxiliar en placa, el acceso a
-instrumental. Antes del arranque, el IP confirmará dichas aportaciones
-con el centro y LAB tramitará las reservas. La compra se limita al
-equipo específico del prototipo.
+estación de trabajo del centro, con acceso reservado en los meses
+séptimo y octavo (M7 y M8) para integración y ensayos. El centro
+aportaría los cinco perfiles, el espacio y el repositorio de trabajo.
+También aportaría instrumental si se realiza una medida auxiliar en
+placa. El IP confirmará dichas aportaciones y LAB tramitará las
+reservas. La compra se limita al equipo específico del prototipo.
 
 * Planificación y cronograma
 
 Los meses se cuentan desde el inicio del proyecto y son independientes
-del calendario de entrega de la asignatura. Siguiendo la planificación
-por etapas y entregables de PRINCE2 ([[prince][12]]), las decisiones
-de continuidad se vinculan a resultados comprobables.
+del calendario de la asignatura. Siguiendo PRINCE2 (/Projects in
+Controlled Environments/), el proyecto se divide en etapas y las
+decisiones de continuidad se vinculan a entregables comprobables
+([[prince][12]]).
 
 ** Calendario y dependencias
 
@@ -314,11 +325,10 @@ integración (T4) requiere la referencia y el RTL verificado. La
 campaña (T5) se iniciará tras la validación del prototipo. El análisis
 (T6) partirá de los datos archivados.
 
-LAB tramitará la placa tras H1 y reservará el banco de pruebas para
-la puesta en marcha y las medidas. VAL preparará los casos de
-equivalencia antes de recibir el prototipo. Así se podrán comprobar
-los resultados y resolver incidencias en M7, antes de la campaña de
-M8.
+LAB tramitará la placa tras el primer hito (H1) y reservará el banco
+de pruebas. VAL preparará los casos de equivalencia antes de recibir
+el prototipo. Las incidencias se podrán resolver en M7, antes de la
+campaña de M8.
 
 ** Dedicación por tarea
 
@@ -346,7 +356,7 @@ MP incluyen las revisiones y la preparación de entregables.
 #+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}lcP{0.23\linewidth}Y@{} :placement [H] :booktabs t :font \small
 | Hito | Mes | Entregable | Criterio de aceptación |
 |------+-----+------------+------------------------|
-| H1 | M2 | Especificación y protocolo (T1) | Contrato de instrucciones aprobado. Antes de autorizar la compra, arranque en simulación con diálogo por UART y evaluación de una expresión con enteros y listas. |
+| H1 | M2 | Especificación y protocolo (T1) | Contrato de instrucciones aprobado. Antes de autorizar la compra, arranque en simulación con diálogo por consola serie y evaluación de una expresión con enteros y listas. |
 | H2 | M4 | Referencia software (T2) | El control reproduce los resultados esperados y se ejecuta en placa. |
 | H3 | M6 | RTL y banco de pruebas (T3) | Pruebas de cada instrucción y registro de resultados. |
 | H4 | M7 | Prototipo integrado (T4) | Equivalencia funcional y temporización válida en las dos configuraciones a frecuencia común. Si procede, revisión formal del alcance. |
@@ -368,19 +378,20 @@ cambios y su efecto en el calendario y el presupuesto.
 
 Se propone VexRiscv configurado con RV32I, sin cachés y con memoria en
 bloques de la FPGA. El núcleo permite integrar instrucciones mediante
-módulos de SpinalHDL ([[vex][13]]); las cargas y escrituras añadidas
-reutilizarán su interfaz de datos. Se montarán las dos configuraciones
-sobre una Digilent Arty A7-100T ([[arty][14]]) con el mismo mapa de
-memoria, tamaño del montón y periféricos. Se emplearán GCC para
-RISC-V, Verilator para la simulación y Vivado para la implementación y
-la estimación de potencia.
+módulos en SpinalHDL, un lenguaje de descripción de hardware
+([[vex][13]]). Las lecturas y escrituras añadidas reutilizarán su
+interfaz de datos. Se montarán las dos configuraciones sobre una
+Digilent Arty A7-100T ([[arty][14]]) con el mismo mapa de memoria,
+tamaño del montón y periféricos. Se emplearán GCC (/GNU Compiler
+Collection/) para compilar, Verilator para simular y Vivado para
+implementar y estimar la potencia.
 
-La consola UART servirá para cargar entradas de prueba, confirmar el
-arranque y recuperar resultados fuera de la ventana cronometrada. Se
-emplearán la estación de trabajo del centro para simular y sintetizar,
-y un analizador lógico USB para comprobar las señales durante la
-puesta en marcha. Los informes de temporización y potencia procederán
-de Vivado; el analizador no se utilizará para medir energía.
+La consola serie usará una UART (/Universal Asynchronous
+Receiver-Transmitter/) para cargar entradas, confirmar el arranque y
+recuperar resultados fuera de la ventana cronometrada. Se comprobarán
+las señales durante la puesta en marcha con un analizador lógico
+conectado por USB (/Universal Serial Bus/). Los informes de
+temporización y potencia procederán de Vivado.
 
 Se implementará en C un intérprete para el subconjunto de Lisp que
 requiera el conjunto de pruebas, con representación única de 32 bits
@@ -443,19 +454,21 @@ de pruebas de arranque y equivalencia con cada imagen utilizada.
   equivalente y alternancia de variantes. La ventana incluirá la
   recolección causada por la carga y excluirá la entrada y salida por
   UART. Se informarán mediana, dispersión y diferencias por carga.
-- *Código y recursos.* Se contarán los bytes de la sección ~.text~ del
-  ELF del mismo intérprete compilado con GCC y ~-Os~ en todas las
-  variantes. Tras el rutado se informarán LUT, biestables, bloques de
-  RAM y frecuencia máxima estimada. Se compararán los tiempos a
-  frecuencia común y se estimará el efecto de la frecuencia máxima
-  sobre ese resultado.
-- *Energía.* Se estimará la potencia dinámica de la FPGA tras el
-  rutado con Vivado y trazas de actividad de las cargas (SAIF;
-  [[ug907][15]]). La energía por ejecución se calculará multiplicando
-  la potencia dinámica media de la ventana por su duración y
-  dividiendo por el número de ejecuciones completadas en ella. Se
-  declarará la cobertura de las trazas y se comprobará la sensibilidad
-  de la conclusión a la actividad no anotada. Si la cobertura es
+- *Código y recursos.* Se contarán los bytes de la sección ~.text~,
+  que contiene las instrucciones del intérprete compilado con GCC y
+  ~-Os~. Se usará el mismo formato ELF (/Executable and Linkable
+  Format/) en todas las variantes. Tras asignar y conectar los
+  recursos del circuito en la FPGA, se contarán las LUT (/Look-Up
+  Tables/, pequeñas tablas que implementan funciones lógicas), los
+  biestables y los bloques de RAM (/Random Access Memory/). Se medirá
+  a una frecuencia común y se estimará qué cambiaría a la frecuencia
+  máxima de cada variante.
+- *Energía.* Vivado estimará la potencia dinámica tras el rutado con
+  trazas de actividad en formato SAIF (/Switching Activity Interchange
+  Format/; [[ug907][15]]). Se multiplicará la potencia dinámica media
+  por la duración de la ventana y se dividirá por el número de
+  ejecuciones completadas. Se comprobará la cobertura de las trazas y
+  la sensibilidad a la actividad no anotada. Si la cobertura es
   insuficiente o la conclusión cambia con esa sensibilidad, el
   resultado energético se calificará de no concluyente. Esta
   estimación no equivale a una medida del consumo total de la placa.
@@ -498,12 +511,14 @@ versión citable del prototipo en un repositorio abierto. El paquete
 incluirá código, versiones de las herramientas, parámetros de
 síntesis, entradas, datos brutos e instrucciones para repetir el
 análisis. Se indicará la licencia del material propio y se enlazarán
-los componentes de terceros que no puedan redistribuirse. Si el
-calendario lo permite, se propone presentar la comparación en las
-[[https://sarteco.org/jornadas-sarteco/][Jornadas SARTECO]].
+los componentes que no puedan redistribuirse. Si el calendario lo
+permite, se propone presentar la comparación en las
+[[https://sarteco.org/jornadas-sarteco/][Jornadas SARTECO]]
+(Sociedad Española de Arquitectura y Tecnología de Computadores).
 
-Se propone escoger una de las siguientes revistas de /Journal Citation
-Reports/ (JCR) en función de la contribución principal:
+Se propone escoger una de las siguientes revistas de JCR (/Journal
+Citation Reports/) según la contribución. Dos son del IEEE (/Institute
+of Electrical and Electronics Engineers/).
 
 - [[https://www.computer.org/digital-library/journals/ca/cfp-ieee-computer-architecture-letters][/IEEE Computer Architecture Letters/]].
   Si se aísla un efecto arquitectónico concreto, como un ahorro de
@@ -535,7 +550,7 @@ solo para dimensionar el proyecto y se sustituirían por los costes
 certificados por el centro. No se imputan salarios ni nuevas
 contrataciones a la ayuda propuesta.
 
-#+CAPTION: Valoración del personal por perfil y fuente de financiación.
+#+CAPTION: Valoración del personal por perfil y fuente de financiación, en euros (EUR).
 #+ATTR_LATEX: :align @{}lrrrr@{} :placement [H] :booktabs t
 | Perfil |    MP | EUR por MP | Aporte del centro (EUR) | Ayuda (EUR) |
 |--------+-------+------------+-------------------------+-------------|
@@ -590,8 +605,7 @@ elegibilidad de las partidas.
 * Revisión interna de la propuesta
 
 Antes de la presentación se comprobarán los cuatro aspectos de la
-rúbrica de la Agencia Estatal de Investigación (AEI) tratada en las
-diapositivas docentes.
+rúbrica de la AEI tratada en las diapositivas docentes.
 
 #+CAPTION: Comprobaciones previas a una solicitud de financiación.
 #+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}P{0.30\linewidth}Y@{} :placement [H] :booktabs t
@@ -606,18 +620,20 @@ diapositivas docentes.
 
 1. <<sym3600>> Moon, D. A. (1985). /Architecture of the Symbolics
    3600/. 12th International Symposium on Computer Architecture,
-   76–83. [[https://doi.org/10.1145/327070.327133][DOI]].
+   76–83. [[https://doi.org/10.1145/327070.327133][Artículo]].
 2. <<moongc>> Moon, D. A. (1984). /Garbage Collection in a Large Lisp
-   System/. ACM Symposium on Lisp and Functional Programming, 235–246.
-   [[https://doi.org/10.1145/800055.802040][DOI]].
+   System/. Symposium on Lisp and Functional Programming de la ACM
+   (Association for Computing Machinery), 235–246.
+   [[https://doi.org/10.1145/800055.802040][Artículo]].
 3. <<ivory>> Baker, C. et al. (1987). /The Symbolics Ivory Processor:
    A 40 Bit Tagged Architecture Lisp Microprocessor/. IEEE
    International Conference on Computer Design, 512–515.
    [[https://gwern.net/doc/cs/hardware/1987-baker.pdf][Texto del artículo]].
 4. <<ungar>> Ungar, D. (1984). /Generation Scavenging: A
-   Non-Disruptive High Performance Storage Reclamation Algorithm/. ACM
-   SIGPLAN Notices, 19(5), 157–167.
-   [[https://doi.org/10.1145/390011.808261][DOI]].
+   Non-Disruptive High Performance Storage Reclamation Algorithm/.
+   /ACM SIGPLAN Notices/ (Special Interest Group on Programming
+   Languages), 19(5), 157–167.
+   [[https://doi.org/10.1145/390011.808261][Artículo]].
 5. <<gabriel>> Gabriel, R. P. (1985). /Performance and Evaluation of
    LISP Systems/. MIT Press.
    [[https://mitpress.mit.edu/9780262571937/performance-and-evaluation-of-lisp-systems/][Ficha editorial]].
@@ -628,7 +644,7 @@ diapositivas docentes.
 7. <<cheri>> Watson, R. N. M. et al. (2023). /Capability Hardware
    Enhanced RISC Instructions: CHERI Instruction-Set Architecture
    (Version 9)/. University of Cambridge, UCAM-CL-TR-987.
-   [[https://doi.org/10.48456/tr-987][DOI]].
+   [[https://doi.org/10.48456/tr-987][Informe]].
 8. <<jext>> RISC-V International. /RISC-V J Extension/. Repositorio de
    trabajo del grupo de lenguajes dinámicos.
    [[https://github.com/riscv/riscv-j-extension][Repositorio]].
