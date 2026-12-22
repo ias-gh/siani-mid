@@ -1,4 +1,4 @@
-* Enunciado tarea
+* Enunciado tarea capus
 Se trata de presentar una propuesta preliminar de un proyecto de I+D+i
 siguiendo las indicaciones establecidas en el tema. La propuesta puede
 estar vinculada a un proyecto de I+D relacionado con el TFM, una
@@ -10,3 +10,117 @@ Debe ser una propuesta borrador orientativa, a modo de resumen
 ejecutivo, que permita centrar los objetivos, el contexto y el plan de
 tareas. La definitiva se presentará y defenderá en la última semana de
 curso.
+
+* Tema de investigación: Viabilidad moderna de las máquinas Lisp (RISC-V y FPGA)
+
+** Planteamiento general y tesis central
+El proyecto NO busca replicar una máquina Lisp clásica de los años ochenta (cuya desventaja económica frente a CPUs de propósito general quedó establecida en los años noventa, en línea con el ensayo /Worse is Better/ y el auge de las arquitecturas RISC/x86 con compiladores avanzados).
+
+En su lugar, la investigación reorienta la pregunta hacia la arquitectura de computadores moderna: *comprobar cuantitativamente si añadir soporte hardware ligero para memoria etiquetada (/tagged memory/), operaciones de listas y barreras de recolección de basura en un núcleo abierto RISC-V sobre FPGA mejora el rendimiento, la densidad de código y la eficiencia energética frente a un núcleo RISC-V estándar que realiza todo por software*.
+
+Motivos que justifican reevaluar esta idea en la actualidad:
+- Fin de la Ley de Moore y retorno de los aceleradores específicos (ASICs, TPUs, FPGAs).
+- Ecosistema abierto RISC-V, que permite modificar el conjunto de instrucciones (ISA) y sintetizar prototipos a bajo coste en placas FPGA sin fabricar silicio propietario.
+- Resurgimiento del soporte hardware para etiquetas de memoria por motivos de ciberseguridad (como *ARM MTE* o *CHERI*), retomando principios similares a los de las máquinas Lisp de hace cuatro décadas.
+- Interés renovado por la ejecución simbólica y neuro-simbólica (por ejemplo, entornos REPL persistentes en Lisp como motores simbólicos para agentes de IA).
+
+** Alcance elegido frente a otras alternativas
+Durante el análisis previo se descartaron otras dos posibles vías como eje principal, manteniéndolas únicamente como contexto del estado del arte:
+- *Enfoque elegido (Opción A — Arquitectura hardware con FPGA y RISC-V):* Evaluar extensiones de memoria etiquetada y soporte de recolección de basura en un /soft-core/ RISC-V. Ofrece el mejor equilibrio entre rigor académico, carácter medible y presupuesto asumible.
+- *Vías secundarias no seleccionadas como núcleo (para contextualizar):*
+  - Opción B (Sistemas operativos /bare-metal/ Lisp-native sobre x86-64/ARM64 eliminando abstracciones POSIX, tomando como referencia proyectos como *Mezzano* o SBCL).
+  - Opción C (Aceleración hardware en sistemas híbridos CPU-FPGA orientada específicamente a coprocesadores para IA simbólica).
+
+** Referencia histórica: Symbolics frente a estaciones Unix (años 80)
+Las máquinas Symbolics (series 3600, 3640, XL400 e Ivory) no competían en frecuencia de reloj ni en cálculo numérico puro en C o Fortran (donde estaciones Unix como *DEC VAX-11/780*, *Sun-3/Sun-4* o *Apollo* solían empatar o ganar). Su ventaja de entre 3x y 10x residía en la carga simbólica, el tipado dinámico y la gestión de memoria en tiempo real, llegando a ejecutar entre 3 y 5 veces menos instrucciones máquina que un VAX en pruebas como ~BOYER~ o ~TRAVERSE~ de los *Gabriel Benchmarks*.
+
+| Métrica o subsistema                         | Symbolics 3600 / Ivory                             | Estaciones Unix (VAX-11/780, Sun-3 con 68020) | Causa técnica principal                                                                  |
+|----------------------------------------------+----------------------------------------------------+-----------------------------------------------+------------------------------------------------------------------------------------------|
+| Tipado dinámico y aritmética                 | Comprobación en paralelo en 1 ciclo                | 6 a 12 instrucciones extra por software       | Palabras etiquetadas de 36 bits (3600) o 40 bits (Ivory: 32 dato/dirección + 8 etiqueta) |
+| Operaciones de listas (~CAR~, ~CDR~, ~CONS~) | 1 a 2 ciclos                                       | 8 a 15 ciclos (máscaras y accesos múltiples)  | Microcódigo y *CDR-coding* (hasta un 50 % menos de memoria en listas)                    |
+| Recolección de basura (GC)                   | Incremental y generacional sin pausas perceptibles | Pausas /stop-the-world/ de segundos o minutos | Algoritmo de Baker/Moon con tablas y barreras de escritura en hardware                   |
+| Llamadas a función y recursión               | Pocos ciclos                                       | Tráfico frecuente hacia memoria principal     | Caché de pila dedicada en hardware (*Stack Buffer*, hasta 1024 palabras rápidas)         |
+| Despacho de métodos (POO / *Flavors*)        | Asistido por hardware                              | Penalización alta en software                 | Tabla hash hardware para resolución dinámica                                             |
+| Cálculo numérico puro (~float~ / C)          | Similar o ligeramente inferior                     | Superior                                      | Coprocesadores FPU dedicados en Unix optimizados para datos sin etiquetas                |
+| Compilación y depuración                     | Incremental e inmediata                            | Ciclo lento editar-compilar-enlazar en disco  | Sistema operativo (*Genera*) y compilador compartían espacio de direcciones y /heap/     |
+| Memoria virtual                              | Orientada a objetos (mejor localidad)              | Páginas planas (4 KB)                         | Menor /thrashing/ en grafos grandes de objetos                                           |
+
+** Estado del arte y proyectos de referencia
+- *Arquitecturas históricas:* CADR, Symbolics 3600, arquitectura Ivory.
+- *Extensiones y memoria etiquetada moderna:* *CHERI*, *ARM MTE* y trabajos en torno a lenguajes dinámicos en RISC-V (como la *J-Extension* y el grupo *JITed & Dynamic Languages*).
+- *Implementaciones contemporáneas:* Procesadores Lisp minimalistas en Verilog/SystemVerilog sobre FPGAs (Xilinx Artix-7, Lattice iCE40), *Mezzano* (SO en Common Lisp /bare-metal/), *Medley Interlisp* y trabajos recientes (2024-2026) sobre REPLs persistentes en Lisp para agentes neuro-simbólicos.
+
+** Diseño técnico propuesto (Opción A)
+
+*** Plataforma hardware
+- *Núcleo RISC-V abierto (/soft-core/):*
+  - Opción ligera recomendada para acelerar el desarrollo: ~PicoRV32~ o ~VexRiscv~ (en SpinalHDL, muy modular para añadir instrucciones).
+  - Opción avanzada de 64 bits (si se dispone de servidores potentes para síntesis): ~Rocket Chip~ o ~CVA6~.
+- *Placa FPGA de desarrollo:* *Digilent Arty A7-100T* (Xilinx Artix-7, alrededor de 350 a 370 EUR) o *ULX3S* (basada en Lattice ECP5, opción abierta más económica de unos 125 a 200 EUR según variante).
+
+*** Formato de palabra etiquetada y extensiones ISA
+Definir un formato sobre ~RV32I~ o ~RV64I~ reservando los bits menos significativos ~[2:0]~ como etiqueta de tipo (por ejemplo: ~000~ entero inmediato, ~001~ celda ~CONS~, ~010~ símbolo, ~011~ puntero genérico).
+
+Aprovechar los espacios de códigos de operación reservados por RISC-V (~custom-0~, ~custom-1~) para implementar:
+1. *Aritmética con comprobación en 1 ciclo (~LADD~, ~LSUB~):* Suman registros asumiendo enteros y lanzan una excepción/trampa automática ante tipos no enteros o desbordamiento, eliminando secuencias ~AND~ + ~CMP~ + ~BRANCH~.
+2. *Acceso directo a celdas (~LCAR~, ~LCDR~):* Enmascaran automáticamente los bits de etiqueta del puntero ~CONS~ y realizan la carga de dirección en paralelo.
+3. *Barrera de escritura para GC generacional (/GC Write Barriers/):* Comprobación hardware de bits de generación durante el mismo ciclo de escritura de un puntero (detectando referencias de objetos antiguos hacia objetos nuevos).
+
+*** Entorno software y herramientas
+- *Intérprete/compilador Lisp ligero:* ~uLisp~ (en C, fácil de adaptar mediante macros de acceso a celdas) o un subconjunto minimalista de Scheme (ej. ~Chibi-Scheme~ o implementación propia), emitiendo las instrucciones personalizadas con ensamblador /inline/ (~asm volatile~).
+- *Toolchain y simulación:* Compilador ~riscv-gcc~ (~riscv64-unknown-elf-gcc~), simulación con ~Verilator~ y ~cocotb~, y síntesis con ~Yosys~/~Nextpnr~ o *Vivado* (versión gratuita/académica).
+
+** Metodología experimental y métricas
+Se plantea un estudio A/B controlado sobre la misma placa FPGA:
+- *Configuración base (Control):* Núcleo RISC-V estándar ejecutando el entorno Lisp con enmascaramiento de bits tradicional por software.
+- *Configuración experimental:* El mismo núcleo RISC-V con las extensiones hardware habilitadas y las primitivas de Lisp adaptadas.
+
+Suite de pruebas: *Gabriel Benchmarks* clásicos de Lisp (~TAK~, ~BOYER~, ~DERIV~, ~DESTRUCT~).
+
+Métricas a registrar:
+- *Rendimiento bruto:* Ciclos de reloj totales y tiempo de ejecución.
+- *Densidad de código:* Tamaño del binario compilado tras eliminar comprobaciones repetitivas.
+- *Coste en área de silicio (FPGA):* Porcentaje adicional de recursos consumidos (*LUTs* y *Flip-Flops*).
+- *Eficiencia energética:* Consumo dinámico estimado por operación simbólica completada (mediante *Vivado Power Analyzer* o medición directa en placa).
+
+** Planificación temporal (9 meses)
+
+| Mes | Fase                                | Entregables e hitos principales                                                                                                            |
+|-----+-------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------|
+| 1-2 | Revisión bibliográfica y diseño ISA | Estudio de Symbolics/CADR y propuestas modernas (CHERI, extensión J de RISC-V); especificación de etiquetas e instrucciones personalizadas |
+| 3-4 | Entorno base (/Baseline/)           | Síntesis del núcleo RISC-V estándar en FPGA; portabilidad de uLisp/Scheme y toma de métricas base con *Gabriel Benchmarks*                 |
+| 5-6 | Implementación hardware (HDL)       | Modificación de decodificación y ALU en Verilog/SpinalHDL; simulación unitaria con *Verilator* / *cocotb*                                  |
+|   7 | Adaptación software                 | Modificación de primitivas (~car~, ~cdr~, ~+~, asignaciones) mediante macros y ensamblador /inline/                                        |
+|   8 | Experimentación y recolección       | Ejecución comparativa en FPGA física; registro de ciclos, área (LUTs) y consumo energético                                                 |
+|   9 | Análisis y redacción                | Evaluación de viabilidad, redacción de memoria final y artículo científico                                                                 |
+
+** Presupuesto estimado (total orientativo: 1.300 EUR)
+
+| Partida                | Concepto                                                                                | Coste estimado | Justificación                                                |
+|------------------------+-----------------------------------------------------------------------------------------+----------------+--------------------------------------------------------------|
+| Material inventariable | Placa de desarrollo FPGA (ej. Digilent Arty A7-100T o Lattice ECP5) con cables y fuente | 350 EUR        | Hardware físico para síntesis y medición en tiempo real      |
+| Material fungible      | Analizador lógico USB (ej. Saleae Logic o clon compatible)                              | 50 EUR         | Depuración de señales hardware y medición externa de tiempos |
+| Software y licencias   | Toolchain RISC-V, Verilator, Yosys/Nextpnr (o Vivado gratuito/académico)                | 0 EUR          | Ecosistema abierto o con licencia académica gratuita         |
+| Difusión científica    | Inscripción y viaje a congreso (ej. Jornadas SARTECO o conferencia RISC-V)              | 900 EUR        | Publicación de resultados y transferencia académica          |
+| *TOTAL*                |                                                                                         | *1.300 EUR*    |                                                              |
+
+** Riesgos técnicos y prueba de concepto previa
+- *Riesgos principales:* Complejidad de la síntesis y cierre de tiempos en FPGA, así como la depuración de las modificaciones en el núcleo y la integración del ensamblador /inline/ en el compilador.
+- *Mitigación:* Validación modular en simulación antes de sintetizar en placa física.
+- *Prueba de concepto previa recomendada:* Antes de adquirir hardware o cerrar definitivamente la memoria, compilar ~uLisp~ con ~riscv64-unknown-elf-gcc~ y ejecutarlo sobre ~PicoRV32~ o ~VexRiscv~ dentro de ~Verilator~. Obtener el /prompt/ ~>~ de Lisp en simulación reduce aproximadamente un 40 % del riesgo técnico inicial del proyecto.
+
+
+* Como quiero que se lleve a cabo
+Quiero que se escriba un documento .org con la propuesta de tarea de
+investigación. El objetivo principal es que se pueda exportar a pdf
+usando pdflatex y las propias herramientas internas de Emacs para
+exportar (C-c C-e l p).  De esta manera ya parto yo de una buena base
+para modificar el contenido de manera interactiva.
+
+Quiero que en la medida de lo posible el lenguaje sea
+impersonal, conciso, riguroso y formal. Sirvase de todos los recursos
+que se encuentran en este directorio. En este directorio aparecen
+referencias-y-material-de-interes. Adicionalemente, en clases se ha
+visto el document =MID_B2_Redacción de Proyectos.pptx= y también
+=MID_B2_Guía Trabajo.pptx=, así que ajústese en la medida de lo
+posible a estas guias.

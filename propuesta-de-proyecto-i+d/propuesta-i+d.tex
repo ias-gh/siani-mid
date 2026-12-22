@@ -1,0 +1,604 @@
+% Created 2026-12-22 Tue 11:54
+% Intended LaTeX compiler: pdflatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{wrapfig}
+\usepackage{rotating}
+\usepackage[normalem]{ulem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{capt-of}
+\usepackage{hyperref}
+\usepackage[spanish, es-nodecimaldot, es-noshorthands]{babel}
+\usepackage[hmargin=22mm,vmargin=20mm]{geometry}
+\usepackage{microtype}
+\usepackage{enumitem}
+\setlist[enumerate]{itemsep=2pt}
+\usepackage{booktabs,float,tabularx}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.08}
+\hypersetup{hidelinks}
+\author{}
+\setcounter{secnumdepth}{2}
+\author{Isac Añor Santana}
+\date{}
+\title{Asistencia hardware para Lisp en RISC-V\\\medskip
+\large Propuesta preliminar de I+D+i · Evaluación experimental sobre FPGA}
+\hypersetup{
+ pdfauthor={Isac Añor Santana},
+ pdftitle={Asistencia hardware para Lisp en RISC-V},
+ pdfkeywords={},
+ pdfsubject={},
+ pdfcreator={},
+ pdflang={Spanish}}
+\begin{document}
+
+\maketitle
+\begin{abstract}
+Se propone determinar en qué condiciones un procesador RISC-V de 32
+bits con asistencia para valores Lisp etiquetados aventaja al mismo
+núcleo al ejecutar las operaciones por software. El prototipo
+incorporará aritmética con comprobación de tipos, acceso a listas y
+una barrera de escritura para la recolección generacional. En una
+misma FPGA se compararán dos configuraciones funcionalmente
+equivalentes en tiempo, tamaño de código, recursos lógicos y energía
+dinámica estimada por ejecución. Se medirá por separado el efecto de
+cada grupo de instrucciones. En nueve meses se prevé obtener un
+prototipo y un protocolo reproducible que permitan valorar los
+beneficios y costes, incluso si la extensión no resulta ventajosa. Se
+prevé un equipo de cinco perfiles con una dedicación conjunta de 14
+meses-persona aportada por el centro.
+\end{abstract}
+\section{Antecedentes}
+\label{sec:orgc087501}
+
+En Lisp, el tipo de un valor determina qué operaciones admite. Una
+representación habitual reserva bits de la palabra para codificar el
+tipo: así se distinguen, por ejemplo, un entero inmediato y una
+referencia a una celda de lista. En un procesador convencional, las
+primitivas del lenguaje pueden necesitar instrucciones adicionales
+para comprobar etiquetas y obtener direcciones. La recolección
+generacional añade otro coste: para revisar la generación joven sin
+recorrer toda la antigua, se registran las escrituras que crean
+referencias de objetos antiguos a jóvenes.
+
+La Symbolics 3600 y el procesador Ivory incorporaron soporte para
+datos etiquetados. Moon documentó en la 3600 la interacción entre la
+representación de objetos, la asistencia hardware y la recolección
+incremental (\hyperref[org5f9a943]{1}, \hyperref[org9ace7fe]{2}, \hyperref[orga3a7f5c]{3}). El trabajo
+de Ungar sobre Smalltalk-80 mostró cómo aprovechar la distinta
+duración de los objetos en un recolector generacional implementado por
+software (\hyperref[org1362c24]{4}). Estos antecedentes motivan una comparación
+que mantenga fijo el algoritmo de recolección y cambie únicamente
+dónde se ejecuta la barrera. Las mediciones históricas de Gabriel
+sirven para seleccionar cargas Lisp, no como referencia cuantitativa
+de un procesador actual (\hyperref[org70a33da]{5}).
+\section{Estado del arte}
+\label{sec:org04db784}
+
+En arquitecturas actuales, Arm MTE compara una etiqueta del puntero
+con la asociada a un bloque de memoria, mientras que CHERI emplea
+etiquetas para preservar la integridad de las capacidades (\hyperref[org3ba7b57]{6},
+\hyperref[org906d548]{7}). Ambos son ejemplos de cómo utilizar metadatos en el
+camino de memoria, pero sus etiquetas protegen accesos y no
+representan tipos del lenguaje. En RISC-V, el grupo de trabajo para
+lenguajes dinámicos ha estudiado el enmascarado de bits altos de
+punteros y las barreras de recolección (\hyperref[org1965b68]{8}). El prototipo
+propuesto, en cambio, examinará bits bajos de valores Lisp y utilizará
+espacios de codificación reservados para extensiones propias
+(\hyperref[org5bc2b50]{9}).
+
+Maas y colaboradores integraron en un SoC Rocket Chip un acelerador de
+trazado de objetos y lo evaluaron con Java sobre FPGA (\hyperref[org5e69986]{10}).
+Ese trabajo desplaza parte de la recolección al hardware. Aquí se
+conservará el recolector en software y se medirá la contribución de la
+barrera junto con la de las operaciones sobre listas y enteros.
+También existen proyectos como Mezzano, que aborda Lisp como sistema
+operativo sobre hardware convencional (\hyperref[org2d1bb6b]{11}). Ese enfoque
+cambia la capa de sistema; un coprocesador para IA simbólica
+cambiaría, además, el modelo de ejecución. Ninguno aislaría el mismo
+efecto que una intervención en la ruta de ejecución del núcleo.
+
+La cuestión que se somete a prueba es si el ahorro de instrucciones se
+traduce en menor tiempo y energía una vez incluidos los costes de
+integración en una FPGA modesta. Los trabajos anteriores aportan
+mecanismos y estrategias de comparación, pero no permiten anticipar el
+balance para este núcleo, esta representación y estas cargas.
+\section{Justificación y alcance}
+\label{sec:org9f979c8}
+
+Una extensión acotada de un núcleo abierto permite contrastar los
+beneficios atribuidos a las máquinas Lisp sin replicar su arquitectura
+ni fabricar un circuito específico. La FPGA permite modificar el
+diseño y medir costes de temporización y recursos en un prototipo
+físico. La aportación será la comparación reproducible de tres
+asistencias en condiciones equivalentes y la identificación de las
+cargas y límites bajo los cuales compensa cada una. Las conclusiones
+se circunscribirán al subconjunto Lisp, al núcleo y a la placa
+ensayados; no se extrapolarán a un ASIC ni a una implementación
+completa de Common Lisp.
+\section{Objetivos}
+\label{sec:org754ad06}
+
+\textbf{Objetivo general.} Determinar la viabilidad de incorporar asistencia
+hardware ligera para objetos Lisp etiquetados en un núcleo RISC-V
+implementado sobre FPGA.
+
+\textbf{Hipótesis.} Frente al control por software, la asistencia reducirá el
+tiempo de ejecución, los bytes de código máquina y la energía dinámica
+estimada por trabajo completado en el conjunto de cargas principales,
+a cambio de más recursos lógicos. Se contrastará por separado cada
+efecto.
+
+\begin{enumerate}
+\item \textbf{O1.} Especificar el formato de objetos, el comportamiento de las
+instrucciones y el protocolo experimental.
+\item \textbf{O2.} Implementar una referencia por software y validar las
+extensiones y su integración con el mismo intérprete.
+\item \textbf{O3.} Cuantificar el rendimiento, el tamaño del código, los
+recursos de FPGA y la energía estimada; separar la contribución de
+cada asistencia.
+\item \textbf{O4.} Documentar los límites de la comparación y preparar los
+resultados y artefactos para su difusión.
+\end{enumerate}
+\section{Equipo y medios}
+\label{sec:org42aa9e0}
+
+\subsection{Composición y responsabilidades}
+\label{sec:org001bbe2}
+
+Se plantea un proyecto de nueve meses en un único centro universitario
+de acogida. Se propone su adscripción al área TIC, subárea INF
+(Ciencias de la computación y tecnología informática), según la
+clasificación de las diapositivas docentes. El equipo de investigación
+estaría integrado por personal doctor del centro. Se describen
+perfiles hipotéticos cuya adscripción, disponibilidad y dotación se
+confirmarían antes del inicio.
+
+\begin{table}[H]
+\caption{Composición del equipo y reparto de responsabilidades.}
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}lP{0.31\linewidth}Y@{}}
+\toprule
+Código & Perfil y adscripción & Responsabilidad\\
+\midrule
+IP & Investigador principal. Equipo de investigación & Dirección científica, protocolo y criterios de aceptación (O1); interpretación y validación de las conclusiones (O3). Representación del equipo y autorización de cambios y gastos.\\
+HW & Personal investigador en arquitectura digital. Equipo de investigación & Diseño RTL, síntesis e integración en FPGA (O2).\\
+SW & Personal investigador en sistemas de ejecución. Equipo de investigación & Intérprete, recolector, referencia por software y adaptación de cargas (O2).\\
+VAL & Personal de verificación y análisis experimental. Equipo de trabajo & Pruebas independientes de los desarrollos RTL y del intérprete; campañas de medida, análisis y documentación de datos (O3 y O4).\\
+LAB & Personal técnico de laboratorio. Equipo de trabajo & Compra y custodia de equipos, preparación del banco de pruebas, reservas y registro de incidencias (O2 y O3).\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+El esfuerzo total equivale a 1,56 personas a jornada completa de media
+durante nueve meses. El reparto separa los dos desarrollos (HW y SW),
+su verificación (VAL) y el apoyo de laboratorio (LAB). El IP dirige el
+diseño experimental y participa en la interpretación de resultados.
+\subsection{Medios y aportaciones del centro}
+\label{sec:orgb22bccd}
+
+Se prevé usar un banco compartido de electrónica digital y una
+estación de trabajo del centro, con acceso reservado en M7 y M8 para
+integración y ensayos. El centro aportaría los cinco perfiles mediante
+asignación interna de horas, así como el espacio, el repositorio de
+trabajo y, si se realiza una medida auxiliar en placa, el acceso a
+instrumental. Antes del arranque, el IP confirmará dichas aportaciones
+con el centro y LAB tramitará las reservas. La compra se limita al
+equipo específico del prototipo.
+\section{Planificación y cronograma}
+\label{sec:org238c78f}
+
+Los meses se cuentan desde el inicio del proyecto y son independientes
+del calendario de entrega de la asignatura. Siguiendo la planificación
+por etapas y entregables de PRINCE2 (\hyperref[org4a12957]{12}), las decisiones
+de continuidad se vinculan a resultados comprobables.
+\subsection{Calendario y dependencias}
+\label{sec:org1195678}
+
+\begin{table}[H]
+\caption{Cronograma de ejecución por tarea, objetivo y perfil responsable.}
+\centering
+\small
+\begin{tabular}{@{}lllccccccccc@{}}
+\toprule
+Tarea & Obj. & Resp. & M1 & M2 & M3 & M4 & M5 & M6 & M7 & M8 & M9\\
+\midrule
+T1. Revisión y diseño & O1 & IP & X & X &  &  &  &  &  &  & \\
+T2. Referencia software & O2 & SW &  &  & X & X &  &  &  &  & \\
+T3. Desarrollo RTL & O2 & HW &  &  &  & X & X & X &  &  & \\
+T4. Integración & O2 & HW &  &  &  &  &  &  & X &  & \\
+T5. Experimentación & O3 & VAL &  &  &  &  &  &  &  & X & \\
+T6. Análisis y difusión & O3/O4 & IP &  &  &  &  &  &  &  &  & X\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La aprobación del diseño en M2 habilita T2 y T3. En M4 se podrá
+adelantar la preparación de módulos RTL a partir del contrato acordado
+en T1; para validar su comportamiento se utilizará la referencia de T2
+una vez cerrada. La integración depende de T2 y T3, y precede a la
+campaña de ensayos. T6 parte de los datos archivados en T5.
+\subsection{Dedicación por tarea}
+\label{sec:org593c9b0}
+
+Un mes-persona (MP) equivale a un mes de trabajo a jornada completa.
+El esfuerzo se concentra en el desarrollo software durante M3 y M4, el
+desarrollo RTL de M4 a M6 y la validación experimental en M8. Los 14
+MP incluyen las revisiones y la preparación de entregables.
+
+\begin{table}[H]
+\caption{Distribución del esfuerzo previsto, en meses-persona.}
+\centering
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Tarea & IP & HW & SW & VAL & LAB & Total\\
+\midrule
+T1 & 0,6 & 0,5 & 0,5 & 0,2 & 0,2 & 2,0\\
+T2 & 0,2 & 0,2 & 1,8 & 0,5 & 0,3 & 3,0\\
+T3 & 0,3 & 2,0 & 0,3 & 0,3 & 0,1 & 3,0\\
+T4 & 0,3 & 0,6 & 0,5 & 0,5 & 0,4 & 2,3\\
+T5 & 0,3 & 0,2 & 0,2 & 1,0 & 0,3 & 2,0\\
+T6 & 0,5 & 0,1 & 0,2 & 0,7 & 0,2 & 1,7\\
+\midrule
+Total & \textbf{2,2} & \textbf{3,6} & \textbf{3,5} & \textbf{3,2} & \textbf{1,5} & \textbf{14,0}\\
+\bottomrule
+\end{tabular}
+\end{table}
+\subsection{Hitos, entregables y seguimiento}
+\label{sec:orgaefcd8a}
+
+\begin{table}[H]
+\caption{Hitos y evidencia requerida para su aceptación.}
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}lcP{0.23\linewidth}Y@{}}
+\toprule
+Hito & Mes & Entregable & Criterio de aceptación\\
+\midrule
+H1 & M2 & Especificación y protocolo (T1) & Contrato de instrucciones aprobado. Antes de autorizar la compra, arranque en simulación con diálogo por UART y evaluación de una expresión con enteros y listas.\\
+H2 & M4 & Referencia software (T2) & El control reproduce los resultados esperados y se ejecuta en placa.\\
+H3 & M6 & RTL y banco de pruebas (T3) & Pruebas de cada instrucción y registro de resultados.\\
+H4 & M7 & Prototipo integrado (T4) & Equivalencia funcional y temporización válida en las dos configuraciones a frecuencia común. Si procede, revisión formal del alcance.\\
+H5 & M8 & Datos de los ensayos (T5) & Archivo de datos brutos, trazas e informes de implementación.\\
+H6 & M9 & Memoria y materiales de difusión (T6) & Entrega del paquete de reproducción y de un manuscrito o comunicación.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Se celebrará una revisión de avance quincenal y se cerrará cada hito
+mediante acta. La persona responsable de cada tarea presentará la
+evidencia; otra persona del equipo la revisará y el IP aprobará el
+hito o acordará medidas correctoras. Cuando el entregable dependa del
+IP, VAL revisará la evidencia experimental. En cada cierre mensual se
+compararán los MP consumidos, el gasto comprometido y el estado de los
+entregables con la previsión. Se registrarán las incidencias, los
+cambios y su efecto en el calendario y el presupuesto.
+\section{Metodología}
+\label{sec:org62156c2}
+
+\subsection{Diseño e implementación (T1 a T3)}
+\label{sec:org5f1c1c5}
+
+Se propone VexRiscv configurado con RV32I, sin cachés y con memoria en
+bloques de la FPGA. El núcleo permite integrar instrucciones mediante
+módulos de SpinalHDL (\hyperref[org91851cb]{13}); las cargas y escrituras añadidas
+reutilizarán su interfaz de datos. Se montarán las dos configuraciones
+sobre una Digilent Arty A7-100T (\hyperref[org3a29de8]{14}) con el mismo mapa de
+memoria, tamaño del montón y periféricos. Se emplearán GCC para
+RISC-V, Verilator para la simulación y Vivado para la implementación y
+la estimación de potencia.
+
+Se implementará en C un intérprete para el subconjunto de Lisp que
+requiera el conjunto de pruebas, con representación única de 32 bits
+en ambas variantes. Se reservarán los tres bits bajos para distinguir
+enteros inmediatos, referencias a celdas y otras clases de valores.
+Las celdas se alinearán a ocho bytes. \texttt{LADD} y \texttt{LSUB} comprobarán
+tipos y desbordamiento; \texttt{LCAR} y \texttt{LCDR} comprobarán el tipo de la
+celda, obtendrán su dirección y cargarán el campo correspondiente. El
+contrato fijará también el tratamiento de \texttt{nil} y los errores
+observables. En el caso experimental se emitirán las instrucciones
+mediante ensamblador en línea; la variante de control realizará
+operaciones equivalentes en RV32I.
+
+Se empleará el mismo recolector de dos generaciones en ambas
+configuraciones. La barrera de hardware se aplicará a las escrituras
+de campos de celdas del intérprete: detectará referencias de la región
+antigua a la joven mediante la etiqueta y los rangos de direcciones, y
+marcará en una tabla la región modificada de la generación antigua
+(una tarjeta). La escritura y su marca deberán completarse antes de
+que el recolector pueda consultar la tabla; la lógica de recolección y
+las escrituras no asistidas seguirán en software.
+\subsection{Validación y comparación (T4 y T5)}
+\label{sec:org7f8c2d6}
+
+Se contrastarán el control, con núcleo sin modificar y primitivas por
+software, y la variante experimental, con núcleo ampliado y primitivas
+asistidas. Sobre el núcleo ampliado se ejecutará también el binario de
+control y se activará por separado cada grupo de instrucciones
+(aritmética, listas y barrera). Así se distinguirá el coste de
+incorporar la lógica del efecto de utilizar cada asistencia; no se
+supondrá que los efectos parciales sean aditivos. Se fijarán
+versiones, opciones de compilación y síntesis, frecuencia común,
+entradas e imagen inicial del montón.
+
+Se realizarán pruebas unitarias y diferenciales de resultados,
+errores, límites aritméticos y supervivencia de objetos jóvenes
+referenciados desde objetos antiguos. Las cargas principales serán
+\texttt{TAK} (recursión y aritmética), \texttt{DERIV} (manipulación de listas) y
+\texttt{DESTRUCT} (escrituras en listas), adaptadas de Gabriel
+(\hyperref[org70a33da]{5}). Se añadirá una prueba controlada con escrituras de
+antiguo a joven y una colección menor, ya que el número de mutaciones
+de \texttt{DESTRUCT} no basta para caracterizar esa barrera. Se incorporará
+\texttt{BOYER} como carga exploratoria si la adaptación conserva el resultado
+y cabe en la memoria común. Las entradas, las adaptaciones y los
+resultados esperados se fijarán antes de medir.
+\subsection{Medidas y evaluación (T5 y T6)}
+\label{sec:org065f9cc}
+
+\begin{itemize}
+\item \textbf{Tiempo.} Se obtendrán ciclos con un contador común de plataforma y
+se convertirán a tiempo a la frecuencia de ensayo. Se medirán al
+menos diez ejecuciones por carga y variante, con reinicio
+equivalente y alternancia de variantes. La ventana incluirá la
+recolección causada por la carga y excluirá la entrada y salida por
+UART. Se informarán mediana, dispersión y diferencias por carga.
+\item \textbf{Código y recursos.} Se contarán los bytes de la sección \texttt{.text} del
+ELF del mismo intérprete compilado con GCC y \texttt{-Os} en todas las
+variantes. Tras el rutado se informarán LUT, biestables, bloques de
+RAM y frecuencia máxima estimada. Se compararán los tiempos a
+frecuencia común y se estimará el efecto de la frecuencia máxima
+sobre ese resultado.
+\item \textbf{Energía.} Se estimará la potencia dinámica de la FPGA tras el
+rutado con Vivado y trazas de actividad de las cargas (SAIF;
+\hyperref[org8b71bfd]{15}). La energía por ejecución se calculará multiplicando
+la potencia dinámica media de la ventana por su duración y
+dividiendo por el número de ejecuciones completadas en ella. Se
+declarará la cobertura de las trazas y se comprobará la sensibilidad
+de la conclusión a la actividad no anotada. Si la cobertura es
+insuficiente o la conclusión cambia con esa sensibilidad, el
+resultado energético se calificará de no concluyente. Esta
+estimación no equivale a una medida del consumo total de la placa.
+\end{itemize}
+
+Como criterio preliminar de interés práctico se propone que la media
+geométrica de los cocientes de tiempo experimental/control de las tres
+cargas principales no supere 0,90, que se reduzca al menos un 5 \% la
+sección \texttt{.text} y que el aumento de LUT del sistema completo no exceda
+el 15 \%, siempre con equivalencia funcional. Se evaluará la dirección
+del efecto energético por separado y se declararán las regresiones
+individuales, aunque se cumpla el criterio agregado. No alcanzar los
+umbrales también aportará evidencia sobre la viabilidad.
+\subsection{Riesgos y contingencias}
+\label{sec:org16cea4b}
+
+Si la integración de memoria compromete el cierre de tiempos, se
+validarán primero las primitivas aritméticas y de lista y se permitirá
+una etapa adicional en la barrera. Si esta no supera las pruebas al
+término de T4, se mantendrá en software y se informará una comparación
+parcial, sin atribuirle mejoras. Si no se dispone de placa, se
+entregarán ciclos de simulación e informes de implementación,
+identificados como tales. Se registrarán las decisiones de alcance en
+cada revisión y se conservarán las pruebas fallidas que expliquen el
+cambio de alcance.
+
+\begin{table}[H]
+\caption{Contingencias de organización y disponibilidad de medios.}
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}P{0.20\linewidth}P{0.27\linewidth}Y@{}}
+\toprule
+Riesgo y responsable & Señal de activación & Medida de gestión\\
+\midrule
+Demora en el equipo (LAB) & No se confirma la entrega en M3. & Consultar disponibilidad de préstamo del mismo modelo; si no hubiera placa, documentar la evaluación en simulación según la contingencia técnica.\\
+Dedicación insuficiente (IP) & No se confirma la disponibilidad de un perfil para una fase crítica. & Reasignar el apoyo entre perfiles compatibles y revisar el calendario antes de iniciar la fase; reservar a VAL la revisión de los desarrollos.\\
+Banco de pruebas no disponible (LAB) & Las franjas de M7 y M8 no están reservadas al cierre de M6. & Acordar un turno alternativo en el centro y adelantar las pruebas que puedan realizarse en simulación.\\
+Difusión fuera de plazo (IP) & No hay aceptación o el congreso queda fuera del periodo de ejecución. & Difundir el paquete y realizar un seminario interno; no comprometer el gasto de viaje.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\section{Plan de difusión}
+\label{sec:orgac36b66}
+
+Al cierre del proyecto se prepararán una demostración y un paquete
+reproducible con RTL, intérprete, pruebas, versiones, parámetros de
+síntesis, datos e instrucciones. Se prevé depositar una versión
+citable en un repositorio abierto, con licencia para el material
+propio y referencias a los componentes de terceros cuando no puedan
+redistribuirse. Como primera vía de comunicación se propone la línea
+de computación empotrada y reconfigurable de las
+\href{https://sarteco.org/jornadas-sarteco/}{Jornadas SARTECO}.
+
+Se consideran tres revistas recogidas en \emph{Journal Citation Reports}
+(JCR). Se escogerá una según el alcance de los resultados:
+
+\begin{itemize}
+\item \href{https://www.computer.org/digital-library/journals/ca/cfp-ieee-computer-architecture-letters}{\emph{IEEE Computer Architecture Letters}}:
+comunicación breve centrada en un resultado arquitectónico bien
+delimitado.
+\item \href{https://www.sciencedirect.com/journal/journal-of-systems-architecture/}{\emph{Journal of Systems Architecture}}:
+estudio del codiseño del intérprete y el núcleo para un sistema
+empotrado.
+\item \href{https://www.computer.org/digital-library/journals/tc/call-for-papers-general-submissions}{\emph{IEEE Transactions on Computers}}:
+evaluación más amplia de la arquitectura, con suficientes cargas y
+análisis de los compromisos de tiempo, recursos y energía.
+\end{itemize}
+\subsection{Impacto previsto e indicadores de transferencia}
+\label{sec:org534ef9e}
+
+La utilidad principal será aportar evidencia reproducible para decidir
+si una asistencia comparable merece el coste de integración en
+sistemas empotrados. El prototipo y el banco de pruebas podrán
+utilizarse también en docencia sobre diseño de procesadores y gestión
+de memoria. Se prevé una sesión de transferencia interna a cargo del
+IP con apoyo de HW y VAL. En el cierre se documentarán tres
+indicadores: un paquete reproducible depositado, una demostración
+interna y una comunicación o manuscrito preparado. Se informará por
+separado de su envío, aceptación o publicación, cuando se produzcan.
+\section{Presupuesto y financiación}
+\label{sec:org0b9e91c}
+
+\subsection{Personal aportado por el centro}
+\label{sec:orga760395}
+
+Se prevé cubrir los 14 MP con personal adscrito al centro. La
+valoración aplica un coste mensual completo por perfil (retribución y
+cargas de empleador) a la dedicación prevista. Las tarifas se adoptan
+solo para dimensionar el proyecto y se sustituirían por los costes
+certificados por el centro. No se imputan salarios ni nuevas
+contrataciones a la ayuda propuesta.
+
+\begin{table}[H]
+\caption{Valoración del personal por perfil y fuente de financiación.}
+\centering
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Perfil & MP & EUR por MP & Aporte del centro (EUR) & Ayuda (EUR)\\
+\midrule
+IP & 2,2 & 5.000 & 11.000 & 0\\
+HW & 3,6 & 4.000 & 14.400 & 0\\
+SW & 3,5 & 4.000 & 14.000 & 0\\
+VAL & 3,2 & 3.500 & 11.200 & 0\\
+LAB & 1,5 & 3.000 & 4.500 & 0\\
+\midrule
+Total & \textbf{14,0} &  & \textbf{55.100} & \textbf{0}\\
+\bottomrule
+\end{tabular}
+\end{table}
+\subsection{Gastos de ejecución solicitados}
+\label{sec:orged517f6}
+
+Los importes son estimaciones, pendientes de cotización y de las
+condiciones de la eventual convocatoria. LAB recabará ofertas para los
+dos equipos tras H1. Se presupuesta un único desplazamiento nacional
+para la persona que presente los resultados. El IP autorizará el gasto
+de difusión según la aceptación de la contribución y el calendario del
+evento.
+
+\begin{table}[H]
+\caption{Detalle y justificación de los gastos directos.}
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}P{0.19\linewidth}Ycr@{}}
+\toprule
+Partida & Concepto y justificación & Tarea & Ayuda (EUR)\\
+\midrule
+Inventariable & 1 placa FPGA, con alimentación y cableado, para ejecutar las dos configuraciones. & T2–T5 & 350\\
+Inventariable & 1 analizador lógico USB para verificar UART y señales durante la puesta en marcha. & T2/T4 & 50\\
+Fungible & Material de uso común aportado por el laboratorio. & T2–T5 & 0\\
+Herramientas & GCC, Verilator y edición sin coste de Vivado. & T1–T6 & 0\\
+Viajes y dietas & 1 desplazamiento nacional (300), 2 noches (250 en total) y dietas (100) para presentar la comunicación. & T6 & 650\\
+Difusión & 1 inscripción en congreso (250). Se prevé una vía de publicación sin tasa de acceso abierto. & T6 & 250\\
+\midrule
+\textbf{Total directo} &  &  & \textbf{1.300}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\subsection{Resumen por fuente}
+\label{sec:org101b9e2}
+
+\begin{table}[H]
+\caption{Resumen de financiación del escenario propuesto, en EUR.}
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Concepto & Aporte del centro & Ayuda solicitada & Coste valorado\\
+\midrule
+Personal & 55.100 & 0 & 55.100\\
+Equipamiento e instrumentación & 0 & 400 & 400\\
+Viajes, dietas e inscripción & 0 & 900 & 900\\
+\midrule
+\textbf{Total} & \textbf{55.100} & \textbf{1.300} & \textbf{56.400}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El coste valorado no incluye los medios comunes del centro ni costes
+indirectos. Los 400 EUR de equipamiento cubren el desembolso para el
+prototipo; los 900 EUR restantes se reservan para difusión. Antes de
+formalizar la solicitud se confirmarán la aportación del centro y la
+elegibilidad de las partidas.
+\section{Revisión interna de la propuesta}
+\label{sec:org75d4e40}
+
+Antes de la presentación se comprobarán los cuatro aspectos de la
+rúbrica de la AEI tratada en las diapositivas docentes. Se utilizará
+la lista como control de preparación del borrador.
+
+\begin{table}[H]
+\caption{Comprobaciones previas a una solicitud de financiación.}
+\centering
+\begin{tabularx}{\linewidth}{@{}P{0.30\linewidth}Y@{}}
+\toprule
+Criterio & Evidencia y comprobación pendiente\\
+\midrule
+Calidad y viabilidad & Objetivos, protocolo, hitos y contingencias. Confirmar acceso al banco de pruebas.\\
+Calidad y trayectoria del equipo & Perfiles complementarios y esfuerzo asignado. Confirmar adscripciones y adjuntar los currículos en la solicitud definitiva.\\
+Impacto esperado & Paquete reproducible, demostración y vía de difusión. Identificar a los destinatarios de la sesión de transferencia.\\
+Adecuación del presupuesto & Desglose de costes y aportaciones por fuente. Sustituir estimaciones por cotizaciones y costes certificados.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+\section{Bibliografía}
+\label{sec:orgdc583bb}
+
+\begin{enumerate}
+\item \label{org5f9a943} Moon, D. A. (1985). \emph{Architecture of the Symbolics
+3600}. 12th International Symposium on Computer Architecture,
+76–83. \href{https://doi.org/10.1145/327070.327133}{DOI}.
+\item \label{org9ace7fe} Moon, D. A. (1984). \emph{Garbage Collection in a Large Lisp
+System}. ACM Symposium on Lisp and Functional Programming, 235–246.
+\href{https://doi.org/10.1145/800055.802040}{DOI}.
+\item \label{orga3a7f5c} Baker, C. et al. (1987). \emph{The Symbolics Ivory Processor:
+A 40 Bit Tagged Architecture Lisp Microprocessor}. IEEE
+International Conference on Computer Design, 512–515.
+\href{https://gwern.net/doc/cs/hardware/1987-baker.pdf}{Texto del artículo}.
+\item \label{org1362c24} Ungar, D. (1984). \emph{Generation Scavenging: A
+Non-Disruptive High Performance Storage Reclamation Algorithm}. ACM
+SIGPLAN Notices, 19(5), 157–167.
+\href{https://doi.org/10.1145/390011.808261}{DOI}.
+\item \label{org70a33da} Gabriel, R. P. (1985). \emph{Performance and Evaluation of
+LISP Systems}. MIT Press.
+\href{https://mitpress.mit.edu/9780262571937/performance-and-evaluation-of-lisp-systems/}{Ficha editorial}.
+\item \label{org3ba7b57} Arm. \emph{Arm Architecture Reference Manual for A-profile
+Architecture}. Cap. D10: \emph{The Memory Tagging Extension}.
+\href{https://support.arm.com/documentation/ddi0487/md/-Part-D-The-AArch64-System-Level-Architecture/-Chapter-D10-The-Memory-Tagging-Extension/-D10-1-Introduction}{Manual}.
+\item \label{org906d548} Watson, R. N. M. et al. (2023). \emph{Capability Hardware
+Enhanced RISC Instructions: CHERI Instruction-Set Architecture
+(Version 9)}. University of Cambridge, UCAM-CL-TR-987.
+\href{https://doi.org/10.48456/tr-987}{DOI}.
+\item \label{org1965b68} RISC-V International. \emph{RISC-V J Extension}. Repositorio de
+trabajo del grupo de lenguajes dinámicos.
+\href{https://github.com/riscv/riscv-j-extension}{Repositorio}.
+\item \label{org5bc2b50} RISC-V International (2026). \emph{The RISC-V Instruction Set
+Manual, Volume I: Unprivileged Architecture}. Versión 20260120,
+§35.1.
+\href{https://docs.riscv.org/reference/isa/v20260120/unpriv/rv-32-64g.html}{Mapa de códigos de operación}.
+\item \label{org5e69986} Maas, M., Asanović, K. y Kubiatowicz, J. (2018). \emph{A
+Hardware Accelerator for Tracing Garbage Collection}. 45th
+ACM/IEEE International Symposium on Computer Architecture.
+\href{https://people.eecs.berkeley.edu/\~krste/papers/maas-isca18-hwgc.pdf}{Texto del artículo}.
+\item \label{org2d1bb6b} Froggey y colaboradores. \emph{Mezzano: An Operating System
+Written in Common Lisp}.
+\href{https://github.com/froggey/Mezzano}{Repositorio}.
+\item \label{org4a12957} Turley, F. (2010). \emph{An Introduction to PRINCE2}, v1.1,
+y \emph{The PRINCE2 Training Manual}, caps. 8, 9 y 11. Material docente
+de apoyo.
+\item \label{org91851cb} SpinalHDL. \emph{VexRiscv: A FPGA Friendly 32-Bit RISC-V CPU
+Implementation}.
+\href{https://github.com/SpinalHDL/VexRiscv}{Documentación del núcleo}.
+\item \label{org3a29de8} Digilent. \emph{Arty A7-100T: Artix-7 FPGA Development Board}.
+\href{https://digilent.com/shop/arty-a7-100t-artix-7-fpga-development-board/}{Ficha técnica}.
+\item \label{org8b71bfd} AMD. \emph{Vivado Design Suite User Guide: Power Analysis and
+Optimization} (UG907).
+\href{https://docs.amd.com/r/en-US/ug907-vivado-power-analysis-optimization}{Guía}.
+\end{enumerate}
+\end{document}

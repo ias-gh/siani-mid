@@ -1,7 +1,6 @@
-# -*- fill-column: 70 -*-
 #+TITLE: Asistencia hardware para Lisp en RISC-V
 #+SUBTITLE: Propuesta preliminar de I+D+i · Evaluación experimental sobre FPGA
-#+AUTHOR:
+#+AUTHOR: Isac Añor Santana
 #+LANGUAGE: es
 #+OPTIONS: toc:nil num:2 date:nil
 #+LATEX_COMPILER: pdflatex
