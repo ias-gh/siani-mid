@@ -26,15 +26,15 @@ Se propone determinar en qué condiciones un procesador RISC-V de 32
 bits con asistencia para valores Lisp etiquetados aventaja al mismo
 núcleo al ejecutar las operaciones por software. El prototipo
 incorporará aritmética con comprobación de tipos, acceso a listas y
-una barrera de escritura para la recolección generacional. En una
-misma FPGA se compararán dos configuraciones funcionalmente
-equivalentes en tiempo, tamaño de código, recursos lógicos y energía
-dinámica estimada por ejecución. Se medirá por separado el efecto de
-cada grupo de instrucciones. En nueve meses se prevé obtener un
-prototipo y un protocolo reproducible que permitan valorar los
-beneficios y costes, incluso si la extensión no resulta ventajosa. Se
-prevé un equipo de cinco perfiles con una dedicación conjunta de 14
-meses-persona aportada por el centro.
+una barrera de escritura que registra referencias de objetos antiguos
+a jóvenes para facilitar la gestión automática de memoria. Se probarán
+dos configuraciones equivalentes en una misma placa con lógica
+reconfigurable (FPGA). Se compararán el tiempo, el tamaño del código,
+los recursos lógicos y la energía dinámica estimada por ejecución. Se
+medirá por separado el efecto de cada grupo de instrucciones. En nueve
+meses se prevé obtener un prototipo y un protocolo reproducible. El
+equipo previsto consta de cinco perfiles, con una dedicación conjunta
+de 14 meses-persona aportada por el centro.
 #+end_abstract
 
 * Introducción y antecedentes
@@ -51,15 +51,15 @@ una celda. La representación evita consultar un descriptor separado
 para estos valores, pero cada operación debe interpretar la etiqueta
 antes de actuar sobre el dato.
 
-En una arquitectura de propósito general, esas comprobaciones se
-traducen en máscaras, comparaciones y saltos. El acceso a un campo de
-una lista añade la eliminación de la etiqueta antes de calcular la
-dirección de carga. El coste individual es pequeño, pero se repite al
-recorrer expresiones simbólicas, ejecutar un intérprete o modificar
-estructuras enlazadas. Una instrucción especializada podría reunir
-varias operaciones de software. Su utilidad depende de cuántas veces
-se ejecute, de la latencia resultante y de los accesos a memoria que
-sigan siendo necesarios.
+Una lista enlazada se construye con celdas que guardan un elemento y
+un enlace al resto de la lista. En un procesador de propósito general,
+para leer un campo se comprueba primero la etiqueta y se quitan sus
+bits para obtener la dirección de la celda. El coste individual es
+pequeño, pero se repite al recorrer expresiones simbólicas, ejecutar
+el intérprete o modificar listas. Una instrucción especializada podría
+reunir varias operaciones de software. Su utilidad depende de cuántas
+veces se ejecute, de cuánto tarde y de los accesos a memoria que sigan
+siendo necesarios.
 
 La cuestión es relevante para el diseño de procesadores empotrados
 que ejecutan lenguajes dinámicos con recursos limitados. Un código
@@ -74,63 +74,81 @@ conjunto el programa y el procesador.
 Un núcleo abierto sobre FPGA permite ensayar este compromiso sin
 fabricar un circuito dedicado. La misma placa puede albergar el diseño
 base y el ampliado. Así se puede mantener fijo el modelo de memoria y
-comparar el coste de añadir la lógica con el efecto de utilizarla. La
-FPGA permite medir el coste del prototipo físico. Los resultados de
-área y temporización dependen de sus recursos y del rutado y no
-predicen directamente el comportamiento de un ASIC.
+comparar el coste de añadir la lógica con el efecto de utilizarla. El
+área ocupada y la frecuencia dependen de los recursos y del trazado de
+las conexiones de la FPGA; no predicen directamente el comportamiento
+de un circuito fabricado a medida.
 
 ** Máquinas Lisp y gestión de memoria
 
-Las máquinas Lisp históricas incorporaron al procesador parte del
-trabajo que en otros sistemas correspondía al entorno de ejecución.
-Moon describió la arquitectura de la Symbolics 3600 y la relación
-entre su representación etiquetada y su recolector incremental
-([[sym3600][1]], [[moongc][2]]). La arquitectura Ivory también dedicó
-bits de una palabra de 40 bits a describir el valor ([[ivory][3]]).
-Ambos antecedentes muestran que es posible comprobar metadatos en el
-procesador. Sus resultados dependen de las instrucciones, la memoria
-y el entorno de ejecución de cada máquina. Por ello, no se emplearán
-como estimación de la mejora de una extensión actual.
+Las máquinas Lisp eran computadores diseñados para ejecutar este
+lenguaje. Trasladaban al procesador parte del trabajo que, en un
+computador de propósito general, se efectúa por software. En el
+modelo 3600 de Symbolics y en su procesador Ivory, algunos bits de
+cada palabra identificaban el tipo de valor ([[sym3600][1]],
+[[ivory][3]]). El recolector de la 3600 usaba esas etiquetas para
+distinguir referencias de otros valores ([[moongc][2]]).
 
-La barrera de escritura responde a un problema distinto de la
-comprobación de tipos. Un recolector generacional puede examinar la
-generación joven con más frecuencia que la antigua. Para hacerlo sin
-recorrer toda esta última, debe localizar las referencias desde
-objetos antiguos a jóvenes. La barrera registra las escrituras
-pertinentes. Puede marcar, por ejemplo, un grupo de direcciones que se
-revisará en la siguiente colección menor. Omitir una referencia puede
-hacer que se recoja un objeto vivo; registrar regiones de más aumenta
-el trabajo de la colección.
+Un recolector de basura recupera automáticamente la memoria de objetos
+que el programa ya no puede alcanzar. Si se pierde el acceso a una
+lista, se pueden liberar las celdas a las que no se llegue por otra
+vía. El /recuento de referencias/ mantiene por cada objeto un contador
+de las referencias que apuntan a él. Cuando llega a cero, puede
+liberarse el objeto. Por sí solo, este método no recupera ciclos
+inaccesibles, como dos celdas que se apuntan entre sí. Los métodos de
+/trazado/ siguen referencias desde puntos de partida conocidos, como
+la pila o las variables globales. El /marcado y barrido/ marca los
+objetos alcanzables y libera los demás. La /copia/ traslada los
+alcanzables a otra región y recupera la región de origen en bloque.
 
-El trabajo de Ungar sobre Smalltalk-80 muestra que la organización
-generacional puede implementarse en software ([[ungar][4]]). Esa
-posibilidad proporciona el control adecuado para este estudio: se
-aplicará el mismo algoritmo en ambos casos y se cambiará solo la forma
-de registrar las escrituras. La pregunta es si una comprobación
-integrada en el procesador compensa el coste de incorporarla, tanto en
-programas que modifican objetos con frecuencia como en los que apenas
-crean referencias entre generaciones.
+La recolección /generacional/ organiza el trabajo según la edad de los
+objetos. Como muchos dejan de usarse poco después de crearse, se
+revisa con más frecuencia la generación joven. Los objetos que
+sobreviven a varias revisiones pueden pasar a la generación antigua.
+Esta organización puede combinarse con métodos de trazado y también
+con la recolección /incremental/. En esta última se reparte el trabajo
+en pasos intercalados con el programa para acortar las pausas, como
+ilustra el recolector de la Symbolics 3600 ([[moongc][2]]).
 
-Los programas de la colección de Gabriel sirven para distinguir
-patrones de ejecución: aritmética recursiva, recorrido de listas y
-modificación de celdas ([[gabriel][5]]). Las pruebas históricas no se
-utilizarán como referencia de rendimiento. Se adaptarán las cargas al
-subconjunto disponible y se complementarán con un ensayo donde se
-controle explícitamente la creación de referencias entre generaciones.
-Esto permitirá distinguir un buen resultado en el ensayo específico
-de una mejora apreciable para el programa completo.
+Si una celda antigua apunta a una recién creada, la joven puede
+seguir en uso aunque solo se llegue a ella a través de la antigua.
+Para detectarlo sin recorrer todos los objetos antiguos en cada
+revisión de los jóvenes (una /colección menor/), se usa una /barrera
+de escritura/. Cuando una escritura crea esa referencia, se registra
+el lugar donde quedó guardada. En el prototipo se marcará un bloque
+de memoria llamado /tarjeta/. Examinar bloques de más cuesta tiempo;
+omitir una referencia puede hacer que se libere un objeto aún en uso.
+
+Ungar evaluó en Berkeley Smalltalk, una implementación del lenguaje
+orientado a objetos Smalltalk-80, un recolector que copiaba los
+objetos jóvenes que seguían en uso y registraba qué objetos antiguos
+apuntaban a ellos ([[ungar][4]]). Buscaba acortar las pausas en tareas
+interactivas y las midió durante la edición de texto y la compilación.
+También describió asistencia hardware para detectar esas escrituras.
+En este proyecto se usará el mismo recolector en las dos variantes y
+se comparará el registro por software con el asistido por hardware.
+
+Gabriel reunió programas de prueba para comparar implementaciones de
+Lisp ([[gabriel][5]]). De esa colección se adaptarán tres cargas:
+~TAK~ realiza llamadas recursivas y restas de enteros; ~DERIV~ calcula
+una derivada simbólica recorriendo y construyendo listas; ~DESTRUCT~
+modifica las celdas de listas ya construidas. ~BOYER~, que reescribe
+una fórmula lógica para comprobar si es siempre verdadera, se reserva
+como prueba exploratoria. Los tiempos históricos no se usarán como
+referencia: la comparación se hará entre las dos configuraciones del
+proyecto y se añadirá un ensayo que controle cuántas escrituras crean
+referencias de objetos antiguos a jóvenes.
 
 ** Estado del arte
 
-Arm MTE y CHERI muestran dos usos actuales de etiquetas en la ruta de
-memoria. MTE compara una etiqueta del puntero con la asociada a un
-bloque de memoria, mientras que CHERI emplea etiquetas para preservar
-la integridad de las capacidades ([[mte][6]], [[cheri][7]]). En ambos
-casos la finalidad es proteger accesos. En este proyecto la etiqueta
-describe el tipo del valor para ejecutar una operación Lisp. Se
-conserva en los bits bajos de una palabra ordinaria, sin añadir
-almacenamiento de etiquetas fuera de ella. La analogía se limita al
-uso de metadatos durante la ejecución de una instrucción.
+Dos diseños actuales usan etiquetas para proteger accesos a la
+memoria. Arm MTE (/Memory Tagging Extension/) compara la etiqueta del
+puntero con la del bloque al que se accede. CHERI usa etiquetas para
+identificar referencias que incluyen límites y permisos, llamadas
+/capacidades/, y evitar que se fabriquen con escrituras ordinarias
+([[mte][6]], [[cheri][7]]). En el prototipo, en cambio, la etiqueta
+describe el tipo del valor para ejecutar una operación Lisp y se
+almacena en los bits bajos de la propia palabra.
 
 El grupo de RISC-V para lenguajes dinámicos ha estudiado el
 enmascarado de bits altos de punteros y las barreras de recolección
@@ -143,14 +161,13 @@ adaptado a un intérprete concreto sin presuponer la adopción de una
 interfaz común a todos los lenguajes dinámicos.
 
 Maas y colaboradores evaluaron en FPGA un acelerador de trazado
-integrado en un SoC Rocket Chip para un entorno Java ([[maas][10]]).
-El trazado recorre objetos alcanzables durante la recolección. La
-barrera propuesta interviene antes, al registrar cambios mientras se
-ejecuta el programa. Mantener el trazado en software reduce el alcance
-de la intervención y permite contabilizar el efecto de la barrera
-sin mezclarlo con el de un nuevo recolector. Los resultados obtenidos
-para el acelerador de Java no permiten predecir el coste de asistir
-esta operación más acotada.
+integrado en un sistema en chip Rocket Chip para un entorno Java
+([[maas][10]]). Su diseño recorre las referencias cuando se recoge la
+basura. La barrera propuesta interviene antes, al registrar cambios
+mientras se ejecuta el programa. Al mantener el trazado en software,
+se podrá medir qué aporta la barrera sin cambiar el recolector. Los
+resultados del acelerador de Java no permiten predecir el coste de
+asistir esta operación más acotada.
 
 También se han considerado otras formas de intervenir en la ejecución
 de Lisp. Un sistema como Mezzano lleva el lenguaje a la capa de
@@ -195,11 +212,11 @@ adicionales y de aquellas en las que la ejecución por software sea
 preferible.
 
 El estudio se circunscribe a un subconjunto de Lisp, un núcleo RV32I
-y una placa FPGA. No se pretende reproducir una máquina Lisp clásica
-ni evaluar una implementación completa de Common Lisp. El protocolo
-y los datos permitirán repetir la comparación y describir qué
-condiciones tendrían que revisarse antes de trasladarla a otra
-plataforma o a un entorno de ejecución diferente.
+(conjunto base de instrucciones enteras de RISC-V de 32 bits) y una
+placa FPGA. No se pretende reproducir una máquina Lisp clásica ni
+evaluar una implementación completa de Common Lisp. El protocolo y los
+datos permitirán repetir la comparación e identificar qué condiciones
+habría que revisar para trasladarla a otra plataforma o intérprete.
 
 * Objetivos
 
@@ -249,7 +266,7 @@ confirmarían antes del inicio.
 | Código | Perfil y adscripción | Responsabilidad |
 |--------+---------------------+-----------------|
 | IP | Investigador principal. Equipo de investigación | Dirección científica, protocolo y criterios de aceptación (O1); interpretación y validación de las conclusiones (O3). Representación del equipo y autorización de cambios y gastos. |
-| HW | Personal investigador en arquitectura digital. Equipo de investigación | Diseño RTL, síntesis e integración en FPGA (O2). |
+| HW | Personal investigador en arquitectura digital. Equipo de investigación | Diseño del circuito a nivel de transferencia entre registros (RTL), síntesis e integración en FPGA (O2). |
 | SW | Personal investigador en sistemas de ejecución. Equipo de investigación | Intérprete, recolector, referencia por software y adaptación de cargas (O2). |
 | VAL | Personal de verificación y análisis experimental. Equipo de trabajo | Pruebas independientes de los desarrollos RTL y del intérprete; campañas de medida, análisis y documentación de datos (O3 y O4). |
 | LAB | Personal técnico de laboratorio. Equipo de trabajo | Compra y custodia de equipos, preparación del banco de pruebas, reservas y registro de incidencias (O2 y O3). |
@@ -370,21 +387,22 @@ requiera el conjunto de pruebas, con representación única de 32 bits
 en ambas variantes. Se reservarán los tres bits bajos para distinguir
 enteros inmediatos, referencias a celdas y otras clases de valores.
 Las celdas se alinearán a ocho bytes. ~LADD~ y ~LSUB~ comprobarán
-tipos y desbordamiento; ~LCAR~ y ~LCDR~ comprobarán el tipo de la
-celda, obtendrán su dirección y cargarán el campo correspondiente. El
-contrato fijará también el tratamiento de ~nil~ y los errores
-observables. En el caso experimental se emitirán las instrucciones
-mediante ensamblador en línea; la variante de control realizará
-operaciones equivalentes en RV32I.
+tipos y desbordamiento al sumar y restar. ~LCAR~ y ~LCDR~ comprobarán
+el tipo de la celda y leerán el primer campo o el enlace al resto de
+la lista, respectivamente. El contrato fijará también el tratamiento
+de la lista vacía (~nil~) y los errores observables. En la variante
+experimental se usarán las instrucciones añadidas mediante ensamblador
+en línea; el control las sustituirá por secuencias equivalentes en
+RV32I.
 
 Se empleará el mismo recolector de dos generaciones en ambas
-configuraciones. La barrera de hardware se aplicará a las escrituras
-de campos de celdas del intérprete: detectará referencias de la región
-antigua a la joven mediante la etiqueta y los rangos de direcciones, y
-marcará en una tabla la región modificada de la generación antigua
-(una tarjeta). La escritura y su marca deberán completarse antes de
-que el recolector pueda consultar la tabla; la lógica de recolección y
-las escrituras no asistidas seguirán en software.
+configuraciones. En la variante experimental, la etiqueta y los rangos
+de direcciones permitirán detectar si una escritura en una celda
+antigua introduce una referencia a un objeto joven. En ese caso se
+marcará en una tabla la tarjeta que contiene el campo modificado. La
+escritura y su marca deberán completarse antes de que el recolector
+pueda consultar la tabla. El trazado y las escrituras no asistidas se
+realizarán en software.
 
 ** Validación y comparación (T4 y T5)
 
@@ -400,15 +418,14 @@ entradas e imagen inicial del montón.
 
 Se realizarán pruebas unitarias y diferenciales de resultados,
 errores, límites aritméticos y supervivencia de objetos jóvenes
-referenciados desde objetos antiguos. Las cargas principales serán
-~TAK~ (recursión y aritmética), ~DERIV~ (manipulación de listas) y
-~DESTRUCT~ (escrituras en listas), adaptadas de Gabriel
-([[gabriel][5]]). Se añadirá una prueba controlada con escrituras de
-antiguo a joven y una colección menor, ya que el número de mutaciones
-de ~DESTRUCT~ no basta para caracterizar esa barrera. Se incorporará
-~BOYER~ como carga exploratoria si la adaptación conserva el resultado
-y cabe en la memoria común. Las entradas, las adaptaciones y los
-resultados esperados se fijarán antes de medir.
+referenciados desde objetos antiguos. Se medirán las tres cargas
+principales de Gabriel: ~TAK~, ~DERIV~ y ~DESTRUCT~ ([[gabriel][5]]).
+Como no toda modificación de una lista genera una referencia de un
+objeto antiguo a uno joven, se añadirá un ensayo que controle esas
+escrituras y fuerce una colección menor. Se incorporará ~BOYER~ si la
+adaptación conserva el resultado y cabe en la memoria común. Las
+entradas, las adaptaciones y los resultados esperados se fijarán antes
+de medir.
 
 Antes de medir, se contrastará la secuencia de operaciones de casos
 cortos entre la referencia y el prototipo. Para la barrera se
@@ -454,11 +471,12 @@ umbrales también aportará evidencia sobre la viabilidad.
 
 ** Riesgos y contingencias
 
-Si la integración de memoria compromete el cierre de tiempos, se
-validarán primero las primitivas aritméticas y de lista y se permitirá
-una etapa adicional en la barrera. Si esta no supera las pruebas al
-término de T4, se mantendrá en software y se informará una comparación
-parcial, sin atribuirle mejoras. Si no se dispone de placa, se
+Si la integración de la memoria impide alcanzar la frecuencia
+prevista, se validarán primero las primitivas aritméticas y de lista y
+se dedicará una etapa adicional a la barrera. Si esta no supera las
+pruebas al término de T4, se implementará por software y se informará
+una comparación parcial, sin atribuirle mejoras. Si no se dispone de
+placa, se
 entregarán ciclos de simulación e informes de implementación,
 identificados como tales. Se registrarán las decisiones de alcance en
 cada revisión y se conservarán las pruebas fallidas que expliquen el
@@ -572,8 +590,8 @@ elegibilidad de las partidas.
 * Revisión interna de la propuesta
 
 Antes de la presentación se comprobarán los cuatro aspectos de la
-rúbrica de la AEI tratada en las diapositivas docentes. Se utilizará
-la lista como control de preparación del borrador.
+rúbrica de la Agencia Estatal de Investigación (AEI) tratada en las
+diapositivas docentes.
 
 #+CAPTION: Comprobaciones previas a una solicitud de financiación.
 #+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}P{0.30\linewidth}Y@{} :placement [H] :booktabs t
@@ -584,7 +602,6 @@ la lista como control de preparación del borrador.
 | Impacto esperado | Paquete reproducible, demostración y vía de difusión. Identificar a los destinatarios de la sesión de transferencia. |
 | Adecuación del presupuesto | Desglose de costes y aportaciones por fuente. Sustituir estimaciones por cotizaciones y costes certificados. |
 
-#+LATEX: \clearpage
 * Bibliografía
 
 1. <<sym3600>> Moon, D. A. (1985). /Architecture of the Symbolics
@@ -604,6 +621,7 @@ la lista como control de preparación del borrador.
 5. <<gabriel>> Gabriel, R. P. (1985). /Performance and Evaluation of
    LISP Systems/. MIT Press.
    [[https://mitpress.mit.edu/9780262571937/performance-and-evaluation-of-lisp-systems/][Ficha editorial]].
+   [[https://3e8.org/pub/scheme/doc/Performance%20and%20Evaluation%20of%20Lisp%20Systems%20-%20Gabriel.pdf#page=89][Programas y resultados (cap. 3)]].
 6. <<mte>> Arm. /Arm Architecture Reference Manual for A-profile
    Architecture/. Cap. D10: /The Memory Tagging Extension/.
    [[https://support.arm.com/documentation/ddi0487/md/-Part-D-The-AArch64-System-Level-Architecture/-Chapter-D10-The-Memory-Tagging-Extension/-D10-1-Introduction][Manual]].
