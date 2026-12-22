@@ -42,15 +42,13 @@ meses-persona aportada por el centro.
 
 ** Relevancia y planteamiento
 
-Los lenguajes con tipado dinámico permiten manipular valores de
-naturaleza distinta con las mismas operaciones. En el caso de Lisp,
-una lista puede contener enteros, símbolos y otras listas. El entorno
-de ejecución debe distinguirlos sin depender del tipo estático del
-operando. Se pueden reservar algunos bits de cada palabra como
-etiqueta: así se diferencia un entero inmediato de una referencia a
-una celda. La representación evita consultar un descriptor separado
-para estos valores, pero cada operación debe interpretar la etiqueta
-antes de actuar sobre el dato.
+En un lenguaje con tipado dinámico, como Lisp, el tipo de un valor se
+puede comprobar al ejecutar el programa. Una lista puede contener
+enteros, símbolos y otras listas. Para distinguirlos sin consultar
+una descripción aparte, se pueden reservar unos bits de cada palabra
+como etiqueta. Por ejemplo, la etiqueta indica si la palabra contiene
+el entero mismo (un /entero inmediato/) o la dirección de una celda.
+Al sumar o al leer una lista, primero se debe comprobar esa etiqueta.
 
 Una lista enlazada se construye con celdas que guardan un elemento y
 un enlace al resto de la lista. En un procesador de propósito general,
@@ -62,23 +60,18 @@ reunir varias operaciones de software. Su utilidad depende de cuántas
 veces se ejecute, de cuánto tarde y de los accesos a memoria que sigan
 siendo necesarios.
 
-La cuestión es relevante para el diseño de procesadores empotrados
-que ejecutan lenguajes dinámicos con recursos limitados. Un código
-compacto puede dejar más memoria para los datos, pero aumentar la
-lógica del núcleo puede reducir la frecuencia o elevar la potencia.
-Por ejemplo, comprobar el tipo y obtener la dirección en una misma
-instrucción puede reducir el número de instrucciones ejecutadas. Si
-esa lógica alarga el camino que limita el reloj, el tiempo de la carga
-completa podría no mejorar. La comparación debe considerar en
-conjunto el programa y el procesador.
+La cuestión interesa en sistemas empotrados, que se diseñan para una
+tarea concreta y suelen disponer de recursos limitados. Un programa
+más corto puede dejar más memoria para los datos. Sin embargo, añadir
+lógica al procesador puede elevar la potencia o limitar la velocidad
+del reloj. Si la nueva instrucción ahorra ciclos pero cada ciclo dura
+más, el programa puede tardar lo mismo o incluso más.
 
-Un núcleo abierto sobre FPGA permite ensayar este compromiso sin
-fabricar un circuito dedicado. La misma placa puede albergar el diseño
-base y el ampliado. Así se puede mantener fijo el modelo de memoria y
-comparar el coste de añadir la lógica con el efecto de utilizarla. El
-área ocupada y la frecuencia dependen de los recursos y del trazado de
-las conexiones de la FPGA; no predicen directamente el comportamiento
-de un circuito fabricado a medida.
+La FPGA permite ensayar las dos versiones del procesador en la misma
+placa, con la misma organización de memoria y sin fabricar un circuito
+a medida. La comparación separará el coste de añadir la lógica del
+beneficio de usarla. Los recursos y la frecuencia obtenidos dependen
+de cómo se distribuya y conecte el circuito en esa FPGA.
 
 ** Máquinas Lisp y gestión de memoria
 
@@ -191,74 +184,65 @@ núcleo y se acortan operaciones pequeñas que ejecuta con frecuencia.
 
 ** Cuestión abierta, contribución y alcance
 
-Queda por cuantificar hasta qué punto el ahorro de instrucciones se
-traduce en menor tiempo, tamaño de código y energía cuando se incluyen
-los costes de integrar las primitivas en una FPGA modesta. Los efectos
-pueden diferir: una prueba aritmética usa poco la memoria; recorrer
-listas puede estar limitado por la latencia de las cargas; y la
-barrera puede tener un efecto visible solo si se crean suficientes
-referencias entre generaciones. Una única cifra agregada no informa
-de cuál de estos mecanismos explica el resultado ni de si conviene
-incorporarlos conjuntamente.
+Falta saber si el ahorro de instrucciones compensa el coste de añadir
+lógica a la FPGA. Una prueba aritmética puede ahorrar trabajo en cada
+suma; al recorrer una lista, en cambio, el procesador puede pasar más
+tiempo esperando por la memoria que comprobando etiquetas. La barrera
+solo se usa cuando se modifica la memoria y su efecto depende de las
+referencias entre generaciones. Por eso se estudiará cada ayuda por
+separado y se comprobará qué se gana al combinarlas.
 
-Una dificultad de la comparación es separar el tamaño estático del
-programa del trabajo que realiza al ejecutarse. Si una primitiva se
-compila como una función común, acortarla puede ahorrar pocos bytes en
-el binario. Sin embargo, puede reducir el tiempo de una carga que la
-llama repetidamente. A la inversa, sustituir varias secuencias por una
-instrucción puede ahorrar espacio sin reducir el tiempo si el
-programa dedica la mayor parte de sus ciclos a esperar por la memoria.
-Por eso se informará tanto del tamaño del intérprete compilado como
-del tiempo por carga, en vez de utilizar una métrica como estimación
-de la otra.
+Un programa más pequeño no siempre es más rápido. Si la suma está
+escrita una sola vez, acortarla ahorra pocos bytes, aunque la prueba
+la ejecute miles de veces. También se pueden ahorrar bytes sin apenas
+ahorrar tiempo si el procesador pasa la mayor parte del tiempo
+esperando por la memoria. Se darán ambas medidas por separado.
 
-La aportación será una comparación reproducible entre dos diseños del
-mismo núcleo, con idéntica representación de objetos, intérprete y
-recolector. Además de comparar el control con la extensión completa,
-se ejecutará el programa de control en el núcleo ampliado y se
-activará por separado cada asistencia. De este modo se distinguirá la
-penalización por añadir la lógica del beneficio por usarla. Se
-informará de las cargas en las que las mejoras compensen los recursos
-adicionales y de aquellas en las que la ejecución por software sea
-preferible.
+Se compararán dos versiones del mismo procesador con la misma
+representación de valores, el mismo intérprete y el mismo recolector.
+Para saber qué cuesta añadir la lógica, se ejecutará el programa de
+control en ambos procesadores sin usar las instrucciones nuevas.
+Para saber qué se gana al usarlas, se probarán juntas y por separado.
+Se indicará en qué pruebas compensa el coste y en cuáles es mejor
+hacer las operaciones por software.
 
-El estudio se circunscribe a un subconjunto de Lisp, un núcleo RV32I
-(conjunto base de instrucciones enteras de RISC-V de 32 bits) y una
-placa FPGA. No se pretende reproducir una máquina Lisp clásica ni
-evaluar una implementación completa de Common Lisp. El protocolo y los
-datos permitirán repetir la comparación e identificar qué condiciones
-habría que revisar para trasladarla a otra plataforma o intérprete.
+El estudio se limita a las operaciones Lisp que requieren las pruebas,
+a un núcleo RV32I (conjunto base de instrucciones enteras de RISC-V de
+32 bits) y a una placa FPGA. No se pretende reproducir una máquina
+Lisp clásica ni implementar Common Lisp completo. El protocolo y los
+datos permitirán repetir la comparación y ver qué habría que adaptar
+para usar otra placa u otro intérprete.
 
 * Objetivos
 
-*Objetivo general.* Determinar en qué condiciones resulta ventajoso
-incorporar asistencia hardware ligera para objetos Lisp etiquetados
-en un núcleo RISC-V sobre FPGA.
+*Objetivo general.* Determinar cuándo conviene añadir al procesador
+RISC-V, implementado en una FPGA, instrucciones para operar con
+valores Lisp etiquetados.
 
 *Objetivos parciales:*
 
-1. *O1. Especificar la extensión y el protocolo.* Definir la
-   representación de los valores, el comportamiento de las
-   instrucciones y los errores observables. Fijar las condiciones de
-   comparación y los criterios de aceptación antes de medir.
-2. *O2. Implementar y validar el prototipo.* Construir la referencia
-   por software y el núcleo ampliado, e integrarlos con un mismo
-   intérprete. Verificar que ambas configuraciones producen los
-   mismos resultados y errores con las mismas entradas.
-3. *O3. Cuantificar el balance de cada asistencia.* Comparar el
-   tiempo, los bytes de código, los recursos de FPGA y la energía
-   dinámica estimada. Distinguir el efecto de la lógica añadida del
-   beneficio de utilizar cada grupo de instrucciones.
-4. *O4. Documentar y difundir los resultados.* Identificar qué cargas
-   se benefician y cuáles no, delimitar la validez de las conclusiones
-   y preparar un paquete reproducible y un manuscrito o comunicación.
+1. *O1. Especificar las instrucciones y las pruebas.* Definir cómo se
+   representan los valores, qué hace cada instrucción y qué errores
+   devuelve. Fijar antes de medir cómo se compararán las versiones y
+   qué resultados se considerarán aceptables.
+2. *O2. Construir y comprobar el prototipo.* Preparar la versión por
+   software y el núcleo ampliado, e integrarlos con un mismo
+   intérprete. Verificar que dan los mismos resultados y errores.
+3. *O3. Medir el coste y el beneficio de cada ayuda.* Comparar el
+   tiempo, los bytes de código, los recursos de la FPGA y la energía
+   dinámica estimada. Separar el efecto de añadir la lógica del de
+   usar cada grupo de instrucciones.
+4. *O4. Documentar y difundir los resultados.* Indicar qué pruebas
+   mejoran y hasta dónde se pueden generalizar las conclusiones.
+   Preparar lo necesario para repetir el estudio y un manuscrito o
+   comunicación.
 
-*Hipótesis.* Frente al control por software, la asistencia reducirá el
-tiempo de ejecución, el tamaño del código y la energía dinámica
-estimada por ejecución, a cambio de más recursos lógicos. Se
-contrastará cada efecto por separado. La viabilidad técnica exigirá
-equivalencia funcional y temporización válida; el interés práctico se
-valorará con los criterios de la metodología.
+*Hipótesis.* Se espera que las instrucciones añadidas reduzcan el
+tiempo, el código y la energía dinámica por ejecución, a cambio de
+ocupar más recursos de la FPGA. Cada efecto se comprobará por
+separado. Para que el prototipo sea viable, ambas versiones deberán
+dar los mismos resultados y errores y funcionar a la frecuencia
+común de ensayo. La metodología fija los umbrales de mejora.
 
 * Equipo y medios
 
@@ -282,10 +266,11 @@ adscripción, la disponibilidad y la dotación antes del inicio.
 | VAL | Validación experimental. Equipo de trabajo | Pruebas independientes de los desarrollos RTL y del intérprete; campañas de medida, análisis y documentación de datos (O3 y O4). |
 | LAB | Apoyo de laboratorio. Equipo de trabajo | Compra y custodia de equipos, preparación del banco de pruebas, reservas y registro de incidencias (O2 y O3). |
 
-El esfuerzo total equivale a 1,56 personas a jornada completa de media
-durante nueve meses. El reparto separa los dos desarrollos (HW y SW),
-su verificación (VAL) y el apoyo de laboratorio (LAB). El IP dirige el
-diseño experimental y participa en la interpretación de resultados.
+Repartido entre los nueve meses, el trabajo equivale a 1,56 personas
+a jornada completa. El equipo de validación comprobará los resultados
+independientemente de quienes desarrollen el circuito y el intérprete.
+El IP dirigirá el diseño experimental y ayudará a interpretar los
+datos.
 
 ** Medios y aportaciones del centro
 
@@ -299,11 +284,11 @@ reservas. La compra se limita al equipo específico del prototipo.
 
 * Planificación y cronograma
 
-Los meses se cuentan desde el inicio del proyecto y son independientes
-del calendario de la asignatura. Siguiendo PRINCE2 (/Projects in
-Controlled Environments/), el proyecto se divide en etapas y las
-decisiones de continuidad se vinculan a entregables comprobables
-([[prince][12]]).
+Los meses se cuentan desde el inicio del proyecto, al margen del
+calendario de la asignatura. Siguiendo PRINCE2 (/Projects in
+Controlled Environments/), al final de cada etapa se comprueba un
+resultado, como una especificación o un prototipo, antes de aprobar
+el paso a la siguiente ([[prince][12]]).
 
 ** Calendario y dependencias
 
@@ -318,17 +303,17 @@ decisiones de continuidad se vinculan a entregables comprobables
 | T5. Experimentación    | O3    | VAL   |    |    |    |    |    |    |    | X  |    |
 | T6. Análisis y difusión | O3/O4 | IP    |    |    |    |    |    |    |    |    | X  |
 
-La aprobación del diseño en M2 habilita T2 y T3. En M4 se solaparán
-ambas tareas: se podrán preparar los módulos RTL según el contrato de
-T1 y contrastarlos después con la referencia cerrada en T2. La
-integración (T4) requiere la referencia y el RTL verificado. La
-campaña (T5) se iniciará tras la validación del prototipo. El análisis
-(T6) partirá de los datos archivados.
+Al aprobar el diseño en M2 podrán empezar el desarrollo por software
+(T2) y el del circuito (T3). Ambos se solapan en M4: se puede diseñar
+el circuito a partir de la especificación de T1 y probarlo después
+contra la versión de referencia de T2. En T4 se reunirá lo ya probado;
+solo entonces se harán las mediciones de T5. En T6 se analizarán los
+datos archivados.
 
-LAB tramitará la placa tras el primer hito (H1) y reservará el banco
-de pruebas. VAL preparará los casos de equivalencia antes de recibir
-el prototipo. Las incidencias se podrán resolver en M7, antes de la
-campaña de M8.
+Tras el primer hito (H1), LAB tramitará la placa y reservará el banco
+de pruebas. VAL preparará por adelantado los casos que deberán dar el
+mismo resultado en las dos versiones. M7 se reserva para integrar el
+prototipo y resolver incidencias antes de medir en M8.
 
 ** Dedicación por tarea
 
@@ -363,28 +348,28 @@ MP incluyen las revisiones y la preparación de entregables.
 | H5 | M8 | Datos de los ensayos (T5) | Archivo de datos brutos, trazas e informes de implementación. |
 | H6 | M9 | Memoria y materiales de difusión (T6) | Entrega del paquete de reproducción y de un manuscrito o comunicación. |
 
-Se celebrará una revisión de avance quincenal y se cerrará cada hito
-mediante acta. La persona responsable de cada tarea presentará la
-evidencia; otra persona del equipo la revisará y el IP aprobará el
-hito o acordará medidas correctoras. Cuando el entregable dependa del
-IP, VAL revisará la evidencia experimental. En cada cierre mensual se
-compararán los MP consumidos, el gasto comprometido y el estado de los
-entregables con la previsión. Se registrarán las incidencias, los
-cambios y su efecto en el calendario y el presupuesto.
+Cada dos semanas se revisará el avance. En cada hito, la persona
+responsable mostrará lo que se ha hecho y otra persona del equipo lo
+revisará. El IP aprobará el hito o acordará correcciones y se dejará
+constancia en acta. Si el trabajo es del IP, VAL revisará las pruebas.
+Cada mes se compararán con lo previsto los meses-persona utilizados,
+los gastos comprometidos y los trabajos entregados. Se anotarán las
+incidencias y los cambios, y su efecto en el plazo y el presupuesto.
 
 * Metodología
 
 ** Diseño e implementación (T1 a T3)
 
-Se propone VexRiscv configurado con RV32I, sin cachés y con memoria en
-bloques de la FPGA. El núcleo permite integrar instrucciones mediante
-módulos en SpinalHDL, un lenguaje de descripción de hardware
-([[vex][13]]). Las lecturas y escrituras añadidas reutilizarán su
-interfaz de datos. Se montarán las dos configuraciones sobre una
-Digilent Arty A7-100T ([[arty][14]]) con el mismo mapa de memoria,
-tamaño del montón y periféricos. Se emplearán GCC (/GNU Compiler
+Se usará VexRiscv, un diseño de procesador configurable, con RV32I. No
+se usarán cachés, es decir, memorias rápidas que guardan copias de
+los datos o instrucciones usados recientemente. Se empleará la memoria
+interna de la FPGA. SpinalHDL permite añadir instrucciones al diseño
+([[vex][13]]); para leer y escribir se usará la misma conexión a la
+memoria. En la Digilent Arty A7-100T ([[arty][14]]) se mantendrán las
+mismas direcciones de memoria y de periféricos y el mismo espacio para
+los objetos Lisp (el /montón/). Se usará GCC (/GNU Compiler
 Collection/) para compilar, Verilator para simular y Vivado para
-implementar y estimar la potencia.
+preparar el circuito para la placa y estimar la potencia.
 
 La consola serie usará una UART (/Universal Asynchronous
 Receiver-Transmitter/) para cargar entradas, confirmar el arranque y
@@ -393,107 +378,107 @@ las señales durante la puesta en marcha con un analizador lógico
 conectado por USB (/Universal Serial Bus/). Los informes de
 temporización y potencia procederán de Vivado.
 
-Se implementará en C un intérprete para el subconjunto de Lisp que
-requiera el conjunto de pruebas, con representación única de 32 bits
-en ambas variantes. Se reservarán los tres bits bajos para distinguir
-enteros inmediatos, referencias a celdas y otras clases de valores.
-Las celdas se alinearán a ocho bytes. ~LADD~ y ~LSUB~ comprobarán
-tipos y desbordamiento al sumar y restar. ~LCAR~ y ~LCDR~ comprobarán
-el tipo de la celda y leerán el primer campo o el enlace al resto de
-la lista, respectivamente. El contrato fijará también el tratamiento
-de la lista vacía (~nil~) y los errores observables. En la variante
-experimental se usarán las instrucciones añadidas mediante ensamblador
-en línea; el control las sustituirá por secuencias equivalentes en
-RV32I.
+El intérprete se escribirá en C y ejecutará las operaciones Lisp que
+necesiten las pruebas. Ambas versiones usarán palabras de 32 bits con
+una etiqueta en los tres bits bajos. Las direcciones de las celdas
+serán múltiplos de ocho bytes: así sus tres bits bajos son cero y
+pueden guardar la etiqueta sin perder información de la dirección.
+~LADD~ y ~LSUB~ comprobarán si los valores son del tipo esperado y si
+la suma o la resta cabe en el intervalo representable. ~LCAR~ y
+~LCDR~ comprobarán si el valor se refiere a una celda y leerán el
+primer campo o el enlace al resto de la lista, respectivamente. La
+especificación indicará qué hacer con la lista vacía (~nil~) y qué
+errores se devolverán. Las nuevas instrucciones se invocarán desde C
+mediante ensamblador en línea; la versión de referencia hará el mismo
+trabajo con instrucciones RV32I.
 
-Se empleará el mismo recolector de dos generaciones en ambas
-configuraciones. En la variante experimental, la etiqueta y los rangos
-de direcciones permitirán detectar si una escritura en una celda
-antigua introduce una referencia a un objeto joven. En ese caso se
-marcará en una tabla la tarjeta que contiene el campo modificado. La
-escritura y su marca deberán completarse antes de que el recolector
-pueda consultar la tabla. El trazado y las escrituras no asistidas se
-realizarán en software.
+Las dos versiones usarán el mismo recolector de dos generaciones.
+En la versión ampliada se comprobará la etiqueta del valor que se
+escribe. Si es una referencia a un objeto joven y se guarda en la
+zona antigua, se marcará en la tabla la tarjeta del campo modificado.
+La escritura y la marca deberán estar completas antes de que el
+recolector lea la tabla. El trazado y las escrituras no asistidas se
+harán por software.
 
 ** Validación y comparación (T4 y T5)
 
-Se contrastarán el control, con núcleo sin modificar y primitivas por
-software, y la variante experimental, con núcleo ampliado y primitivas
-asistidas. Sobre el núcleo ampliado se ejecutará también el binario de
-control y se activará por separado cada grupo de instrucciones
-(aritmética, listas y barrera). Así se distinguirá el coste de
-incorporar la lógica del efecto de utilizar cada asistencia; no se
-supondrá que los efectos parciales sean aditivos. Se fijarán
-versiones, opciones de compilación y síntesis, frecuencia común,
-entradas e imagen inicial del montón.
+El control usará el núcleo sin cambios y hará todas las operaciones
+por software. Se ejecutará ese mismo programa en el núcleo ampliado
+para saber cuánto cuesta añadir la lógica aunque no se use. Se
+probarán las tres ayudas juntas y por separado (aritmética, listas y
+barrera). No se dará por hecho que la mejora conjunta sea la suma de
+las tres. Se fijarán las versiones de las herramientas, las opciones
+de compilación y síntesis, la frecuencia común, las entradas y el
+estado inicial del montón.
 
-Se realizarán pruebas unitarias y diferenciales de resultados,
-errores, límites aritméticos y supervivencia de objetos jóvenes
-referenciados desde objetos antiguos. Se medirán las tres cargas
-principales de Gabriel: ~TAK~, ~DERIV~ y ~DESTRUCT~ ([[gabriel][5]]).
-Como no toda modificación de una lista genera una referencia de un
-objeto antiguo a uno joven, se añadirá un ensayo que controle esas
-escrituras y fuerce una colección menor. Se incorporará ~BOYER~ si la
-adaptación conserva el resultado y cabe en la memoria común. Las
-entradas, las adaptaciones y los resultados esperados se fijarán antes
-de medir.
+Se probará cada instrucción por separado y se compararán los
+resultados y errores de ambas versiones, incluidos los valores en
+el límite aritmético. Para comprobar la barrera se combinará una
+escritura que deba marcar una tarjeta con otras que no. Se verificará
+la marca antes de una colección menor y se comprobará después si
+se puede acceder al objeto joven desde la celda antigua. En casos
+cortos se comparará también el orden de las operaciones. Con cada
+configuración cargada en la placa se repetirán las pruebas de
+arranque y equivalencia.
 
-Antes de medir, se contrastará la secuencia de operaciones de casos
-cortos entre la referencia y el prototipo. Para la barrera se
-combinarán una escritura que deba marcar una tarjeta y otras que no
-requieran marcarla. Se verificará la marca antes de una colección
-menor y se comprobará después que el objeto joven accesible desde la
-generación antigua siga disponible. En placa se repetirá un conjunto
-de pruebas de arranque y equivalencia con cada imagen utilizada.
+Las pruebas principales serán ~TAK~, ~DERIV~ y ~DESTRUCT~
+([[gabriel][5]]). En otra prueba se podrá fijar cuántas escrituras
+relacionan objetos antiguos con jóvenes y provocar una colección
+menor. Así se podrá medir la barrera sin depender de que aparezcan
+esas escrituras en las otras pruebas. Se añadirá ~BOYER~ si la
+adaptación da el resultado esperado y cabe en la memoria común. Las
+entradas, adaptaciones y resultados esperados se fijarán antes de
+medir.
 
 ** Medidas y evaluación (T5 y T6)
 
-- *Tiempo.* Se obtendrán ciclos con un contador común de plataforma y
-  se convertirán a tiempo a la frecuencia de ensayo. Se medirán al
-  menos diez ejecuciones por carga y variante, con reinicio
-  equivalente y alternancia de variantes. La ventana incluirá la
-  recolección causada por la carga y excluirá la entrada y salida por
-  UART. Se informarán mediana, dispersión y diferencias por carga.
-- *Código y recursos.* Se contarán los bytes de la sección ~.text~,
-  que contiene las instrucciones del intérprete compilado con GCC y
-  ~-Os~. Se usará el mismo formato ELF (/Executable and Linkable
-  Format/) en todas las variantes. Tras asignar y conectar los
-  recursos del circuito en la FPGA, se contarán las LUT (/Look-Up
-  Tables/, pequeñas tablas que implementan funciones lógicas), los
-  biestables y los bloques de RAM (/Random Access Memory/). Se medirá
-  a una frecuencia común y se estimará qué cambiaría a la frecuencia
-  máxima de cada variante.
-- *Energía.* Vivado estimará la potencia dinámica tras el rutado con
-  trazas de actividad en formato SAIF (/Switching Activity Interchange
-  Format/; [[ug907][15]]). Se multiplicará la potencia dinámica media
-  por la duración de la ventana y se dividirá por el número de
-  ejecuciones completadas. Se comprobará la cobertura de las trazas y
-  la sensibilidad a la actividad no anotada. Si la cobertura es
-  insuficiente o la conclusión cambia con esa sensibilidad, el
-  resultado energético se calificará de no concluyente. Esta
-  estimación no equivale a una medida del consumo total de la placa.
+- *Tiempo.* Se usará el mismo contador en ambas versiones. Al
+  dividir los ciclos por la frecuencia del reloj se obtiene el tiempo
+  en segundos. Se harán al menos diez ejecuciones por prueba y
+  versión, alternando las versiones y partiendo del mismo estado al
+  reiniciar. Se contará el tiempo de recolección que cause la prueba,
+  pero no el de la comunicación por UART. Para cada prueba se darán
+  la mediana, la variación entre repeticiones y la diferencia entre
+  versiones.
+- *Código y recursos.* Se contarán solo los bytes de ~.text~, la parte
+  del archivo ELF (/Executable and Linkable Format/) que contiene las
+  instrucciones compiladas del intérprete. En todas las versiones se
+  usará GCC con ~-Os~ (optimización para reducir el código). Una vez
+  conectado el circuito en la FPGA, se contarán las LUT (/Look-Up
+  Tables/, que implementan funciones lógicas), los biestables (cada
+  uno guarda un bit) y los bloques de RAM (/Random Access Memory/).
+  Se dará la frecuencia máxima estimada de cada diseño y se indicará
+  cómo afectaría al tiempo medido a la frecuencia común.
+- *Energía.* Una vez conectado el circuito, Vivado estimará la
+  potencia debida a los cambios de las señales usando trazas SAIF
+  (/Switching Activity Interchange Format/; [[ug907][15]]). Se
+  multiplicará la potencia media por el tiempo de medida y se dividirá
+  por el número de ejecuciones completadas. Se indicará qué señales
+  cubre la traza y se probará cuánto cambia la estimación al variar
+  la actividad supuesta para las demás. Si faltan demasiados datos
+  o la conclusión depende de ese supuesto, la estimación de energía
+  no será concluyente. No mide el consumo total de la placa.
 
-Como criterio preliminar de interés práctico se propone que la media
-geométrica de los cocientes de tiempo experimental/control de las tres
-cargas principales no supere 0,90, que se reduzca al menos un 5 % la
-sección ~.text~ y que el aumento de LUT del sistema completo no exceda
-el 15 %, siempre con equivalencia funcional. Se evaluará la dirección
-del efecto energético por separado y se declararán las regresiones
-individuales, aunque se cumpla el criterio agregado. No alcanzar los
-umbrales también aportará evidencia sobre la viabilidad.
+Una vez comprobado que ambas versiones dan los mismos resultados y
+errores, se aplicarán tres umbrales preliminares. Se dividirá el
+tiempo con asistencia por el tiempo de control para cada una de las
+tres pruebas principales. La media geométrica de esos cocientes (la
+raíz cúbica de su producto) deberá ser de 0,90 o menos. La sección
+~.text~ deberá ser al menos un 5 % menor y el total de LUT no deberá
+superar un aumento del 15 %. Se indicará si la energía estimada sube
+o baja y qué pruebas empeoran, incluso si se cumplen los tres
+umbrales. También se informará si no se alcanzan.
 
 ** Riesgos y contingencias
 
-Si la integración de la memoria impide alcanzar la frecuencia
-prevista, se validarán primero las primitivas aritméticas y de lista y
-se dedicará una etapa adicional a la barrera. Si esta no supera las
-pruebas al término de T4, se implementará por software y se informará
-una comparación parcial, sin atribuirle mejoras. Si no se dispone de
-placa, se
-entregarán ciclos de simulación e informes de implementación,
-identificados como tales. Se registrarán las decisiones de alcance en
-cada revisión y se conservarán las pruebas fallidas que expliquen el
-cambio de alcance.
+Si la memoria limita la frecuencia, primero se comprobarán las
+operaciones aritméticas y de listas y se dedicará más tiempo a la
+barrera. Si la barrera falla al final de T4, se hará por software y
+la comparación solo abarcará la aritmética y las listas. Si no se
+consigue la placa, se entregarán los ciclos de simulación y los
+informes de implementación en lugar de medidas en placa. Se
+registrará en cada revisión lo que se deja fuera y se conservarán
+las pruebas fallidas que expliquen el cambio.
 
 #+CAPTION: Contingencias de organización y disponibilidad de medios.
 #+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}P{0.20\linewidth}P{0.27\linewidth}Y@{} :placement [H] :booktabs t :font \small
@@ -506,13 +491,13 @@ cambio de alcance.
 
 * Plan de difusión
 
-Al cierre (M9) se preparará una demostración y se depositará una
-versión citable del prototipo en un repositorio abierto. El paquete
-incluirá código, versiones de las herramientas, parámetros de
-síntesis, entradas, datos brutos e instrucciones para repetir el
-análisis. Se indicará la licencia del material propio y se enlazarán
-los componentes que no puedan redistribuirse. Si el calendario lo
-permite, se propone presentar la comparación en las
+Al cierre (M9) se preparará una demostración y se publicará en un
+repositorio abierto una versión del prototipo que se pueda citar. Se
+incluirán el código, las versiones de las herramientas, la forma de
+configurar el circuito, las entradas, los datos brutos y los pasos
+para repetir el análisis. Se indicará la licencia del material propio
+y se enlazará el de terceros que no se pueda distribuir. Si el
+calendario lo permite, se propondrá presentar los resultados en las
 [[https://sarteco.org/jornadas-sarteco/][Jornadas SARTECO]]
 (Sociedad Española de Arquitectura y Tecnología de Computadores).
 
@@ -521,17 +506,16 @@ Citation Reports/) según la contribución. Dos son del IEEE (/Institute
 of Electrical and Electronics Engineers/).
 
 - [[https://www.computer.org/digital-library/journals/ca/cfp-ieee-computer-architecture-letters][/IEEE Computer Architecture Letters/]].
-  Si se aísla un efecto arquitectónico concreto, como un ahorro de
-  ciclos que desaparezca al considerar la frecuencia, podrá
-  comunicarse como resultado breve.
+  Para un resultado breve sobre el procesador, por ejemplo, que una
+  instrucción ahorra ciclos pero alarga el periodo del reloj.
 - [[https://www.sciencedirect.com/journal/journal-of-systems-architecture/][/Journal of Systems Architecture/]].
-  Si el resultado principal es el compromiso entre la representación
-  de objetos, el intérprete y el hardware, se priorizará el estudio de
-  codiseño para empotrados.
+  Si lo más útil es explicar cómo se diseñaron juntos el intérprete,
+  la representación de valores y el circuito para una placa con
+  recursos limitados.
 - [[https://www.computer.org/digital-library/journals/tc/call-for-papers-general-submissions][/IEEE Transactions on Computers/]].
-  Se considerará si la evaluación de las tres asistencias permite
-  explicar compromisos de tiempo, recursos y energía que sean de
-  interés para otros núcleos.
+  Si la comparación de las tres ayudas permite explicar qué se gana
+  y qué se pierde en tiempo, recursos y energía, con resultados que
+  puedan orientar el diseño de otros procesadores.
 
 El prototipo y los ensayos podrán utilizarse en docencia sobre diseño
 de procesadores y gestión de memoria. En el cierre se verificará el
@@ -543,12 +527,12 @@ y la publicación se registrarán por separado cuando se produzcan.
 
 ** Personal aportado por el centro
 
-Se prevé cubrir los 14 MP con personal adscrito al centro. La
-valoración aplica un coste mensual completo por perfil (retribución y
-cargas de empleador) a la dedicación prevista. Las tarifas se adoptan
-solo para dimensionar el proyecto y se sustituirían por los costes
-certificados por el centro. No se imputan salarios ni nuevas
-contrataciones a la ayuda propuesta.
+Los 14 meses-persona los aportaría el centro. Para calcular el valor
+de esa aportación, se multiplica el coste mensual de cada perfil por
+los meses de dedicación. El coste incluye el sueldo y las
+cotizaciones a cargo del centro. Los importes se sustituirían por
+los costes certificados. La ayuda no pagaría salarios ni nuevas
+contrataciones.
 
 #+CAPTION: Valoración del personal por perfil y fuente de financiación, en euros (EUR).
 #+ATTR_LATEX: :align @{}lrrrr@{} :placement [H] :booktabs t
@@ -564,12 +548,11 @@ contrataciones a la ayuda propuesta.
 
 ** Gastos de ejecución solicitados
 
-Los importes son estimaciones, pendientes de cotización y de las
-condiciones de la eventual convocatoria. LAB recabará ofertas para los
-dos equipos tras H1. Se presupuesta un único desplazamiento nacional
-para la persona que presente los resultados. El IP autorizará el gasto
-de difusión según la aceptación de la contribución y el calendario del
-evento.
+Los importes son estimaciones. Tras el primer hito, LAB pedirá
+presupuestos para la placa y el analizador. La convocatoria indicará
+qué gastos cubre la ayuda. Se ha previsto un solo viaje nacional para
+presentar los resultados. El IP autorizará ese gasto si se acepta la
+contribución y el evento se celebra dentro del plazo.
 
 #+CAPTION: Detalle y justificación de los gastos directos.
 #+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}P{0.19\linewidth}Ycr@{} :placement [H] :booktabs t :font \small
@@ -596,16 +579,17 @@ evento.
 |----------+-------------------+------------------+----------------|
 | *Total*  |        *55.100* |          *1.300* |     *56.400* |
 
-El coste valorado no incluye los medios comunes del centro ni costes
-indirectos. Los 400 EUR de equipamiento cubren el desembolso para el
-prototipo; los 900 EUR restantes se reservan para difusión. Antes de
-formalizar la solicitud se confirmarán la aportación del centro y la
-elegibilidad de las partidas.
+El coste total reúne el trabajo aportado por el centro y el dinero
+que se solicita. No incluye el uso de instalaciones compartidas ni
+los gastos generales del centro. De la ayuda solicitada, 400 EUR son
+para el equipo y 900 EUR para difusión. Antes de presentar la
+solicitud se confirmará qué aporta el centro y qué gastos admite la
+convocatoria.
 
 * Revisión interna de la propuesta
 
-Antes de la presentación se comprobarán los cuatro aspectos de la
-rúbrica de la AEI tratada en las diapositivas docentes.
+Antes de presentar la propuesta se revisará qué pruebas respaldan
+cada uno de los cuatro criterios de la AEI y qué información falta.
 
 #+CAPTION: Comprobaciones previas a una solicitud de financiación.
 #+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}P{0.30\linewidth}Y@{} :placement [H] :booktabs t
