@@ -1,0 +1,3 @@
+Un trabajo consistente en la elaboración de un documento científico-técnico producido con LaTeX y que incluya, además del texto y las referencias bibliográficas, al menos, un ejemplo de cada uno de los siguientes elementos (generados por el propio estudiante): ecuaciones, ilustraciones, representaciones gráficas de datos y tablas.
+
+La entrega debe contener todos los ficheros necesarios para hacer posible la compilación a partir de los mismos y la obtención del resultado final.

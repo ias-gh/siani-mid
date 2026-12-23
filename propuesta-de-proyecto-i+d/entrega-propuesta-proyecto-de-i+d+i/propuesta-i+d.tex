@@ -1,4 +1,4 @@
-% Created 2026-12-23 Wed 16:55
+% Created 2026-12-23 Wed 16:34
 % Intended LaTeX compiler: pdflatex
 \documentclass[11pt,a4paper]{article}
 
@@ -21,9 +21,6 @@
 \usepackage{enumitem}
 \setlist[enumerate]{itemsep=2pt}
 \usepackage{booktabs,float,tabularx,caption}
-\usepackage{tikz,pgfplots}
-\usetikzlibrary{babel}
-\pgfplotsset{compat=1.18}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 \renewcommand{\arraystretch}{1.08}
@@ -71,10 +68,10 @@ cuenta con una dedicación de 14 meses-persona entre cinco perfiles,
 pendiente de confirmación por el centro.
 \end{abstract}
 \section{Introducción y antecedentes}
-\label{sec:org66b3a20}
+\label{sec:orgb10e8aa}
 
 \subsection{Relevancia y planteamiento}
-\label{sec:org390017b}
+\label{sec:orgbdf0763}
 
 En un lenguaje con tipado dinámico, como Lisp, el tipo de un valor se
 puede comprobar al ejecutar el programa. Una lista puede contener
@@ -113,15 +110,15 @@ la organización de memoria y se puede atribuir la diferencia al
 cambio de procesador. La frecuencia y los recursos medidos serán los
 de esa implementación, no los de un chip fabricado a medida.
 \subsection{Máquinas Lisp y gestión de memoria}
-\label{sec:org776abfc}
+\label{sec:orge180eee}
 
 Symbolics fabricaba computadores de propósito general diseñados para
 ejecutar Lisp: en ellos se escribían tanto las aplicaciones como el
 software del sistema. En la máquina 3600 y, más tarde, en el
 microprocesador Ivory, cada palabra incluía bits que identificaban el
-tipo de valor (\hyperref[org58374a4]{1}, \hyperref[orga041803]{3}). El procesador podía
+tipo de valor (\hyperref[orge1d0959]{1}, \hyperref[orgce56ec4]{3}). El procesador podía
 consultarlos al operar y el recolector de la 3600 podía distinguir
-una referencia que debía seguir de un simple número (\hyperref[orgd44137c]{2}).
+una referencia que debía seguir de un simple número (\hyperref[orgdddd91b]{2}).
 
 Un recolector de basura recupera automáticamente la memoria de objetos
 que el programa ya no puede alcanzar. Si se pierde el acceso a una
@@ -142,45 +139,21 @@ sobreviven a varias revisiones pueden pasar a la generación antigua.
 Esta organización puede combinarse con métodos de trazado y también
 con la recolección \emph{incremental}. En esta última se reparte el trabajo
 en pasos intercalados con el programa para acortar las pausas, como
-ilustra el recolector de la Symbolics 3600 (\hyperref[orgd44137c]{2}).
+ilustra el recolector de la Symbolics 3600 (\hyperref[orgdddd91b]{2}).
 
 Si una celda antigua apunta a una recién creada, la joven puede
 seguir en uso aunque solo se llegue a ella a través de la antigua.
 Para detectarlo sin recorrer todos los objetos antiguos en cada
 revisión de los jóvenes (una \emph{colección menor}), se usa una \emph{barrera
 de escritura}. Cuando una escritura crea esa referencia, se registra
-el lugar donde quedó guardada. La figura \ref{fig:tarjetas} muestra
-cómo se marca el bloque de memoria, o \emph{tarjeta}, que contiene la
-celda modificada. Examinar bloques de más cuesta tiempo; omitir una
-referencia puede hacer que se libere un objeto aún en uso.
-
-\begin{figure}[htbp]
-  \centering
-  \begin{tikzpicture}[font=\small, >=stealth,
-      celda/.style={draw, minimum width=32mm, minimum height=8mm}]
-    \node[celda] (origen) at (0,0) {Celda modificada};
-    \node[celda] (destino) at (7,0) {Objeto joven};
-    \node[above=2mm] at (origen.north) {Generación antigua};
-    \node[above=2mm] at (destino.north) {Generación joven};
-    \draw[->,thick] (origen) -- node[above] {referencia} (destino);
-
-    % Cada casilla representa un bloque de la generación antigua.
-    \node[draw,fill=black!18,minimum width=12mm,minimum height=7mm]
-      (marca) at (0,-1.7) {\textbf{1}};
-    \foreach \x in {-1.2,1.2}
-      \node[draw,minimum width=12mm,minimum height=7mm] at (\x,-1.7) {0};
-    \draw[->,dashed] (origen.south) -- node[right] {marca} (marca.north);
-    \node[right] at (2,-1.7) {Tabla de tarjetas};
-  \end{tikzpicture}
-  \caption{La barrera marca la tarjeta de origen, no la del objeto joven.
-    En la siguiente colección menor se examina el bloque marcado.}
-  \label{fig:tarjetas}
-\end{figure}
+el lugar donde quedó guardada. En el prototipo se marcará un bloque
+de memoria llamado \emph{tarjeta}. Examinar bloques de más cuesta tiempo;
+omitir una referencia puede hacer que se libere un objeto aún en uso.
 
 Ungar evaluó en Berkeley Smalltalk, una implementación del lenguaje
 orientado a objetos Smalltalk-80, un recolector que copiaba los
 objetos jóvenes que seguían en uso y registraba qué objetos antiguos
-apuntaban a ellos (\hyperref[orgaf6395b]{4}). Buscaba acortar las pausas en tareas
+apuntaban a ellos (\hyperref[org4db5ab6]{4}). Buscaba acortar las pausas en tareas
 interactivas y las midió durante la edición de texto y la compilación.
 También describió asistencia hardware para detectar esas escrituras.
 En este proyecto se usará el mismo recolector en las dos variantes y
@@ -189,7 +162,7 @@ se comparará el registro por software con el asistido por hardware.
 Richard P. Gabriel, investigador de implementaciones de Lisp, abordó
 otra pregunta: ¿por qué dos sistemas que ejecutan el mismo lenguaje
 rinden de modo distinto? Reunió programas con patrones de trabajo
-diferentes y publicó medidas comparables (\hyperref[orgeb4d9af]{5}). No eran
+diferentes y publicó medidas comparables (\hyperref[org0802ad7]{5}). No eran
 pruebas exclusivas del recolector: construir listas crea objetos que
 más tarde habrá que recoger; restar enteros inmediatos no crea una
 celda en cada resta. De esa colección se adaptarán tres cargas:
@@ -202,7 +175,7 @@ referencia: la comparación se hará entre las dos configuraciones del
 proyecto y se añadirá un ensayo que controle cuántas escrituras crean
 referencias de objetos antiguos a jóvenes.
 \subsection{Estado del arte}
-\label{sec:orgb2685c7}
+\label{sec:orga0d17af}
 
 En arquitecturas actuales se usan etiquetas para que el procesador
 pueda comprobar propiedades de los datos durante la ejecución. La
@@ -214,31 +187,31 @@ Extension}) cada bloque de memoria de 16 bytes tiene una etiqueta,
 y el puntero lleva otra. Al leer o escribir, el procesador las
 compara. Si se libera un bloque y se reutiliza con otra etiqueta, una
 referencia anterior al bloque puede provocar un aviso o una excepción
-(\hyperref[orgf851a1f]{6}).
+(\hyperref[org7e71a2e]{6}).
 
 CHERI (\emph{Capability Hardware Enhanced RISC Instructions}) usa
 \emph{capacidades}: referencias que, además de la dirección, indican qué
 rango de memoria se puede usar y con qué permisos, por ejemplo, solo
 para lectura. Una etiqueta protegida indica si la capacidad es válida.
 Escribir los bits de una capacidad como datos ordinarios no le otorga
-esa validez (\hyperref[org1303db8]{7}).
+esa validez (\hyperref[org82cf0e3]{7}).
 
 El prototipo Lisp tiene otro fin: reconocer un entero o una celda de
 lista y efectuar la operación correspondiente. Los tres bits bajos de
 cada valor indicarán su tipo; no concederán permisos de acceso. La
 iniciativa J de RISC-V es el antecedente actual más próximo por su
-interés en los lenguajes dinámicos (\hyperref[orgd5c62f6]{8}). De esa línea procede
+interés en los lenguajes dinámicos (\hyperref[orge3df95f]{8}). De esa línea procede
 el enmascarado de punteros: en RV64, con la extensión correspondiente
 activa, el procesador puede ignorar ciertos bits altos de la dirección
 en un acceso a datos. El estándar no interpreta esos bits como tipos
 Lisp ni define qué hacer si una suma recibe una lista o se desborda.
 El proyecto especificará esas operaciones usando códigos reservados
-para extensiones propias (\hyperref[org9781be5]{9}); no requerirá enmascarado de
+para extensiones propias (\hyperref[org785fe4d]{9}); no requerirá enmascarado de
 punteros ni modificará instrucciones estándar.
 
 Maas y colaboradores ensayaron un acelerador de recolección para Java
 cerca del controlador de memoria. Usaron Rocket Chip, un generador de
-sistemas RISC-V, para construir el prototipo en FPGA (\hyperref[org159920f]{10}).
+sistemas RISC-V, para construir el prototipo en FPGA (\hyperref[org84f8d34]{10}).
 Durante el marcado, el acelerador sigue referencias para localizar los
 objetos accesibles sin que el núcleo tenga que recorrerlos. La barrera
 propuesta actúa en otro momento: registra ciertas escrituras mientras
@@ -249,26 +222,26 @@ que se pueda medir el aporte específico del registro.
 Un antecedente directo es SPUR, una estación de trabajo diseñada en
 Berkeley. Hill y colaboradores incorporaron etiquetas de tipo al
 procesador RISC para que pudiera operar con datos Lisp sin delegar
-cada comprobación en una secuencia de software (\hyperref[org0a94c9d]{16}). En un
+cada comprobación en una secuencia de software (\hyperref[orgc4c97ff]{16}). En un
 diseño reciente, LM-1, Goldman propone repartir el trabajo entre
 varias unidades e incluye aritmética etiquetada y escrituras con
-barrera (\hyperref[orgf9f63f1]{17}). Su especificación es un borrador de diseño,
+barrera (\hyperref[org23b484e]{17}). Su especificación es un borrador de diseño,
 no una medida del beneficio de cada instrucción. Aquí se conservará
 un solo núcleo para poder medir precisamente esas diferencias.
 Mezzano explora otra vía: es un sistema operativo escrito en Common
 Lisp que incorpora su propio recolector generacional y se ejecuta en
-procesadores convencionales (\hyperref[org65c6c1e]{11}). Un coprocesador para
+procesadores convencionales (\hyperref[org6c7c0a7]{11}). Un coprocesador para
 cálculo simbólico seguiría una vía distinta: trasladaría operaciones
 a una unidad separada y habría que comunicarle los datos y recuperar
 los resultados. En esta propuesta el intérprete sigue en el mismo
 núcleo y se acortan operaciones pequeñas que ejecuta con frecuencia.
 \subsection{Cuestión abierta, contribución y alcance}
-\label{sec:org9c83c56}
+\label{sec:org1bbdc6a}
 
 Las máquinas Lisp y SPUR muestran que se pueden tratar los tipos en
-hardware (\hyperref[orga041803]{3}, \hyperref[org0a94c9d]{16}). La iniciativa J facilita usar
-punteros con metadatos (\hyperref[orgd5c62f6]{8}) y LM-1 propone operaciones Lisp
-más amplias (\hyperref[orgf9f63f1]{17}). Queda abierta una pregunta más concreta:
+hardware (\hyperref[orgce56ec4]{3}, \hyperref[orgc4c97ff]{16}). La iniciativa J facilita usar
+punteros con metadatos (\hyperref[orge3df95f]{8}) y LM-1 propone operaciones Lisp
+más amplias (\hyperref[org23b484e]{17}). Queda abierta una pregunta más concreta:
 en un mismo núcleo RISC-V de 64 bits, ¿qué parte del tiempo y de la
 energía de un programa se ahorra con cada ayuda y a qué coste en
 circuito? Al recorrer una lista puede dominar la espera por los datos;
@@ -302,14 +275,14 @@ libres. Aquí se aprovechará la alineación de los objetos. El estudio
 abarca un núcleo, una placa y el subconjunto de Lisp de las pruebas;
 no pretende comparar RV32 con RV64 ni implementar Common Lisp entero.
 \section{Objetivos}
-\label{sec:orge1b04ab}
+\label{sec:orga006ed9}
 
 \textbf{Objetivo general.} Determinar cuándo conviene añadir al procesador
 RISC-V de 64 bits, implementado en una FPGA, instrucciones para operar
 con valores Lisp etiquetados.
 
 SPUR mostró que un procesador RISC puede comprobar los tipos de Lisp
-al operar con los datos (\hyperref[org0a94c9d]{16}). La decisión pendiente es qué
+al operar con los datos (\hyperref[orgc4c97ff]{16}). La decisión pendiente es qué
 comprobaciones merece la pena incorporar. Por ejemplo, al sumar los
 elementos de una lista, comprobar los enteros en hardware podría
 acortar la suma sin reducir la espera para leer la celda siguiente.
@@ -343,10 +316,10 @@ separado. Para que el prototipo sea viable, ambas versiones deberán
 dar los mismos resultados y errores y funcionar a la frecuencia
 común de ensayo. La metodología fija los umbrales de mejora.
 \section{Equipo y medios}
-\label{sec:org691f430}
+\label{sec:org9ae0621}
 
 \subsection{Composición y responsabilidades}
-\label{sec:orge57606b}
+\label{sec:org9fe73b6}
 
 Se plantea un proyecto de nueve meses en un único centro universitario
 de acogida. Según la clasificación de la AEI (Agencia Estatal de
@@ -381,7 +354,7 @@ independientemente de quienes desarrollen el circuito y el intérprete.
 El IP dirigirá el diseño experimental y ayudará a interpretar los
 datos.
 \subsection{Medios y aportaciones del centro}
-\label{sec:org08a2531}
+\label{sec:org61f5d88}
 
 Se prevé usar un banco compartido de electrónica digital y una
 estación de trabajo del centro. Se reservará el banco para integrar
@@ -391,15 +364,15 @@ de trabajo. También aportaría instrumental para una medida auxiliar en
 placa. El IP confirmará dichas aportaciones y LAB tramitará las
 reservas. La compra se limita al equipo específico del prototipo.
 \section{Planificación y cronograma}
-\label{sec:org691649e}
+\label{sec:org7662159}
 
 El cronograma abarca nueve meses desde el inicio del proyecto (M1).
 Al final de cada etapa, el IP revisará el resultado previsto, como la
 especificación o el prototipo, antes de autorizar la etapa siguiente,
 de acuerdo con PRINCE2 (\emph{Projects in Controlled Environments})
-(\hyperref[orgb15854d]{12}).
+(\hyperref[org437b2e5]{12}).
 \subsection{Calendario y dependencias}
-\label{sec:org4ef863e}
+\label{sec:org019ac31}
 
 \begin{table}[H]
 \caption{Cronograma de ejecución por tarea, objetivo y perfil responsable.}
@@ -431,52 +404,33 @@ de pruebas. VAL preparará por adelantado los casos que deberán dar el
 mismo resultado en las dos versiones. M7 se reserva para integrar el
 prototipo y resolver incidencias antes de medir en M8.
 \subsection{Dedicación por tarea}
-\label{sec:org3ca710c}
+\label{sec:org6181c9b}
 
 Un mes-persona (MP) equivale a un mes de trabajo a jornada completa.
-Los 14 MP incluyen las revisiones y la preparación de entregables.
-Como muestra la figura \ref{fig:esfuerzo}, la referencia software y
-el desarrollo RTL requieren 3 MP cada uno. En la primera tarea, 1,8 MP
-corresponden al perfil de software; en la segunda, 2 MP al de
-hardware.
+El esfuerzo se concentra en el desarrollo software durante M3 y M4, el
+desarrollo RTL de M4 a M6 y la validación experimental en M8. Los 14
+MP incluyen las revisiones y la preparación de entregables.
 
-\begin{figure}[htbp]
-  \centering
-  \begin{tikzpicture}
-    \pgfplotstableread{
-      tarea IP  HW  SW  VAL LAB
-      1     0.6 0.5 0.5 0.2 0.2
-      2     0.2 0.2 1.8 0.5 0.3
-      3     0.3 2.0 0.3 0.3 0.1
-      4     0.3 0.6 0.5 0.5 0.4
-      5     0.3 0.2 0.2 1.0 0.3
-      6     0.5 0.1 0.2 0.7 0.2
-    }\esfuerzo
-    \begin{axis}[
-      xbar stacked, bar width=3.8mm, width=.62\linewidth, height=48mm,
-      scale only axis, xmin=0, xmax=3, xtick distance=0.5,
-      /pgf/number format/use comma, axis lines*=left,
-      xmajorgrids, grid style={black!12}, tick align=outside,
-      ymin=.5, ymax=6.5, y dir=reverse, ytick={1,...,6},
-      yticklabels={T1 Diseño,T2 Referencia software,T3 Desarrollo RTL,
-        T4 Integración,T5 Experimentación,T6 Análisis y difusión},
-      xlabel={Dedicación prevista (meses-persona)}, font=\small,
-      legend columns=5, legend style={at={(.5,1.04)},anchor=south,
-        draw=none,column sep=2mm}, legend cell align=left]
-      \addplot+[fill=black!18,draw=white] table[x=IP,y=tarea] {\esfuerzo};
-      \addplot+[fill=blue!65!black,draw=white] table[x=HW,y=tarea] {\esfuerzo};
-      \addplot+[fill=orange!85,draw=white] table[x=SW,y=tarea] {\esfuerzo};
-      \addplot+[fill=teal!70,draw=white] table[x=VAL,y=tarea] {\esfuerzo};
-      \addplot+[fill=black!65,draw=white] table[x=LAB,y=tarea] {\esfuerzo};
-      \legend{IP,HW,SW,VAL,LAB}
-    \end{axis}
-  \end{tikzpicture}
-  \caption{Esfuerzo previsto por tarea y perfil. La longitud total
-    de cada barra representa la dedicación conjunta de los cinco perfiles.}
-  \label{fig:esfuerzo}
-\end{figure}
+\begin{table}[H]
+\caption{Distribución del esfuerzo previsto, en meses-persona.}
+\centering
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Tarea & IP & HW & SW & VAL & LAB & Total\\
+\midrule
+T1 & 0,6 & 0,5 & 0,5 & 0,2 & 0,2 & 2,0\\
+T2 & 0,2 & 0,2 & 1,8 & 0,5 & 0,3 & 3,0\\
+T3 & 0,3 & 2,0 & 0,3 & 0,3 & 0,1 & 3,0\\
+T4 & 0,3 & 0,6 & 0,5 & 0,5 & 0,4 & 2,3\\
+T5 & 0,3 & 0,2 & 0,2 & 1,0 & 0,3 & 2,0\\
+T6 & 0,5 & 0,1 & 0,2 & 0,7 & 0,2 & 1,7\\
+\midrule
+Total & \textbf{2,2} & \textbf{3,6} & \textbf{3,5} & \textbf{3,2} & \textbf{1,5} & \textbf{14,0}\\
+\bottomrule
+\end{tabular}
+\end{table}
 \subsection{Hitos, entregables y seguimiento}
-\label{sec:orgaf24fed}
+\label{sec:org18e461a}
 
 \begin{table}[H]
 \caption{Hitos y evidencia requerida para su aceptación.}
@@ -504,17 +458,17 @@ Cada mes se compararán con lo previsto los meses-persona utilizados,
 los gastos comprometidos y los trabajos entregados. Se anotarán las
 incidencias y los cambios, y su efecto en el plazo y el presupuesto.
 \section{Metodología}
-\label{sec:orgb2e69fd}
+\label{sec:org2ee3061}
 
 \subsection{Diseño e implementación (T1 a T3)}
-\label{sec:org51c07a3}
+\label{sec:org4b7f4f8}
 
 Se configurará VexiiRiscv, el sucesor de VexRiscv, con un solo núcleo
-RV64I y sin cachés (\hyperref[org6862b52]{13}). Se usarán los bloques de memoria
+RV64I y sin cachés (\hyperref[org5f17e18]{13}). Se usarán los bloques de memoria
 interna de la FPGA. El diseño en SpinalHDL permite añadir la lógica
 de las instrucciones sin cambiar el circuito de referencia. Los dos
 núcleos tendrán la misma conexión para leer y escribir en memoria
-y se ensayarán en la Digilent Arty A7-100T (\hyperref[orga70771b]{14}), con las
+y se ensayarán en la Digilent Arty A7-100T (\hyperref[org356abf4]{14}), con las
 mismas direcciones de memoria y de periféricos y el mismo espacio para
 los objetos Lisp (el \emph{montón}). Se usará GCC (\emph{GNU Compiler
 Collection}) para compilar, Verilator para simular y Vivado para
@@ -551,7 +505,7 @@ La escritura y la marca deberán estar completas antes de que el
 recolector lea la tabla. El trazado y las escrituras no asistidas se
 harán por software.
 \subsection{Validación y comparación (T4 y T5)}
-\label{sec:org9255c66}
+\label{sec:org0788ffd}
 
 El control usará el núcleo sin cambios y hará todas las operaciones
 por software. Se ejecutará ese mismo programa en el núcleo ampliado
@@ -573,7 +527,7 @@ configuración cargada en la placa se repetirán las pruebas de
 arranque y equivalencia.
 
 Las pruebas principales serán \texttt{TAK}, \texttt{DERIV} y \texttt{DESTRUCT}
-(\hyperref[orgeb4d9af]{5}). En otra prueba se podrá fijar cuántas escrituras
+(\hyperref[org0802ad7]{5}). En otra prueba se podrá fijar cuántas escrituras
 relacionan objetos antiguos con jóvenes y provocar una colección
 menor. Así se podrá medir la barrera sin depender de que aparezcan
 esas escrituras en las otras pruebas. Se añadirá \texttt{BOYER} si la
@@ -581,7 +535,7 @@ adaptación da el resultado esperado y cabe en la memoria común. Las
 entradas, adaptaciones y resultados esperados se fijarán antes de
 medir.
 \subsection{Medidas y evaluación (T5 y T6)}
-\label{sec:orgdefd68f}
+\label{sec:org7ba8fc9}
 
 \begin{itemize}
 \item \textbf{Tiempo.} Se usará el mismo contador en ambas versiones. Al
@@ -605,7 +559,7 @@ al límite de cada diseño, se dividirán sus ciclos por su propia
 frecuencia máxima. Se distinguirá esa proyección del tiempo medido.
 \item \textbf{Energía.} Una vez conectado el circuito, Vivado estimará la
 potencia debida a los cambios de las señales usando trazas SAIF
-(\emph{Switching Activity Interchange Format}; \hyperref[org698c598]{15}). Se
+(\emph{Switching Activity Interchange Format}; \hyperref[org5077841]{15}). Se
 multiplicará la potencia media por el tiempo de medida y se dividirá
 por el número de ejecuciones completadas. Se indicará qué señales
 cubre la traza y se probará cuánto cambia la estimación al variar
@@ -615,26 +569,17 @@ no será concluyente. No mide el consumo total de la placa.
 \end{itemize}
 
 Antes de valorar la mejora se exigirá que ambas versiones den los
-mismos resultados y errores. Para cada prueba principal \(i\) se tomarán
-las medianas del tiempo con las tres ayudas activas y con el control.
-El criterio temporal se aplicará a la media geométrica de los tres
-cocientes, según la ecuación \eqref{eq:tiempo}:
-
-\begin{equation}
-  r_i = \frac{\operatorname{mediana}(t_{i,\mathrm{asistido}})}
-             {\operatorname{mediana}(t_{i,\mathrm{control}})},
-  \qquad G = \sqrt[3]{r_{\mathrm{TAK}}\,r_{\mathrm{DERIV}}\,r_{\mathrm{DESTRUCT}}}
-  \leq 0{,}90 . \label{eq:tiempo}
-\end{equation}
-
-Un cociente de 0,90 indica que la prueba tarda un 10 \% menos. El
-criterio conjunto puede cumplirse aunque alguna prueba empeore. Los
-otros dos umbrales son una reducción de al menos el 5 \% de la sección
-\texttt{.text} y un aumento de las LUT de como máximo el 15 \% respecto del
-control. Se indicará qué umbrales se alcanzan, qué pruebas empeoran y
-si la energía estimada por ejecución sube o baja.
+mismos resultados y errores. Para cada prueba principal se dividirá
+la mediana del tiempo con las tres ayudas activas por la mediana del
+control. Un cociente de 0,90 significa que la prueba tarda un 10 \%
+menos. Se fijan tres umbrales preliminares: que la media geométrica
+de los tres cocientes (la raíz cúbica de su producto) no supere 0,90,
+que la sección \texttt{.text} se reduzca al menos un 5 \% y que el número de
+LUT no aumente más de un 15 \% respecto del control. Se indicará qué
+umbrales se alcanzan, qué pruebas empeoran y si la energía estimada
+por ejecución sube o baja.
 \subsection{Riesgos y contingencias}
-\label{sec:org779fd8a}
+\label{sec:orgef933ec}
 
 Antes de integrar las ayudas se sintetizará el control RV64I para la
 Arty y se comprobará que la memoria interna admite el intérprete y el
@@ -667,7 +612,7 @@ Difusión fuera de plazo (IP) & No hay aceptación o el congreso queda fuera del
 \end{tabularx}
 \end{table}
 \section{Plan de difusión}
-\label{sec:org1de8c13}
+\label{sec:org2c0d7ab}
 
 Al cierre (M9) se preparará una demostración y se publicará en un
 repositorio abierto una versión del prototipo que se pueda citar. Se
@@ -703,10 +648,10 @@ depósito del paquete, la realización de una demostración interna y la
 preparación de un manuscrito o comunicación. El envío, la aceptación
 y la publicación se registrarán por separado cuando se produzcan.
 \section{Presupuesto y financiación}
-\label{sec:org0226fd8}
+\label{sec:org46e6790}
 
 \subsection{Personal aportado por el centro}
-\label{sec:org549fb3b}
+\label{sec:org42dd956}
 
 El centro aportaría los 14 meses-persona. Se valora cada perfil por
 su dedicación y su coste mensual, incluidas las cotizaciones. Antes
@@ -731,7 +676,7 @@ Total & \textbf{14,0} &  & \textbf{55.100} & \textbf{0}\\
 \end{tabular}
 \end{table}
 \subsection{Gastos de ejecución solicitados}
-\label{sec:orgd690d74}
+\label{sec:org4a87104}
 
 Tras el primer hito, LAB pedirá presupuestos para la placa y el
 analizador. Antes de la solicitud se verificará qué gastos admite la
@@ -758,7 +703,7 @@ Difusión & 1 inscripción en congreso (250). Se prevé una vía de publicación
 \end{tabularx}
 \end{table}
 \subsection{Resumen por fuente}
-\label{sec:org23fca94}
+\label{sec:orgdcad316}
 
 El coste valorado excluye las instalaciones compartidas y los gastos
 generales. De los 1.300 EUR solicitados, 400 se destinan al equipo y
@@ -780,7 +725,7 @@ Viajes, dietas e inscripción & 0 & 900 & 900\\
 \end{tabular}
 \end{table}
 \section{Revisión interna de la propuesta}
-\label{sec:org524bbea}
+\label{sec:org3d2d189}
 
 Antes de presentar la propuesta se revisará qué pruebas respaldan
 cada uno de los cuatro criterios de la AEI y qué información falta.
@@ -800,65 +745,65 @@ Adecuación del presupuesto & Desglose de costes y aportaciones por fuente. Sust
 \end{tabularx}
 \end{table}
 \section{Bibliografía}
-\label{sec:org4ab32d9}
+\label{sec:org54bd231}
 
 \begin{enumerate}
-\item \label{org58374a4} Moon, D. A. (1985). \emph{Architecture of the Symbolics
+\item \label{orge1d0959} Moon, D. A. (1985). \emph{Architecture of the Symbolics
 3600}. 12th International Symposium on Computer Architecture,
 76–83. \href{https://doi.org/10.1145/327070.327133}{Artículo}.
-\item \label{orgd44137c} Moon, D. A. (1984). \emph{Garbage Collection in a Large Lisp
+\item \label{orgdddd91b} Moon, D. A. (1984). \emph{Garbage Collection in a Large Lisp
 System}. Symposium on Lisp and Functional Programming de la ACM
 (Association for Computing Machinery), 235–246.
 \href{https://doi.org/10.1145/800055.802040}{Artículo}.
-\item \label{orga041803} Baker, C. et al. (1987). \emph{The Symbolics Ivory Processor:
+\item \label{orgce56ec4} Baker, C. et al. (1987). \emph{The Symbolics Ivory Processor:
 A 40 Bit Tagged Architecture Lisp Microprocessor}. IEEE
 International Conference on Computer Design, 512–515.
 \href{https://gwern.net/doc/cs/hardware/1987-baker.pdf}{Texto del artículo}.
-\item \label{orgaf6395b} Ungar, D. (1984). \emph{Generation Scavenging: A
+\item \label{org4db5ab6} Ungar, D. (1984). \emph{Generation Scavenging: A
 Non-Disruptive High Performance Storage Reclamation Algorithm}.
 \emph{ACM SIGPLAN Notices} (Special Interest Group on Programming
 Languages), 19(5), 157–167.
 \href{https://doi.org/10.1145/390011.808261}{Artículo}.
-\item \label{orgeb4d9af} Gabriel, R. P. (1985). \emph{Performance and Evaluation of
+\item \label{org0802ad7} Gabriel, R. P. (1985). \emph{Performance and Evaluation of
 LISP Systems}. MIT Press.
 \href{https://mitpress.mit.edu/9780262571937/performance-and-evaluation-of-lisp-systems/}{Ficha editorial}.
 \href{https://3e8.org/pub/scheme/doc/Performance\%20and\%20Evaluation\%20of\%20Lisp\%20Systems\%20-\%20Gabriel.pdf\#page=89}{Programas y resultados (cap. 3)}.
-\item \label{orgf851a1f} Arm. \emph{Arm Architecture Reference Manual for A-profile
+\item \label{org7e71a2e} Arm. \emph{Arm Architecture Reference Manual for A-profile
 Architecture}. Cap. D10: \emph{The Memory Tagging Extension}.
 \href{https://support.arm.com/documentation/ddi0487/md/-Part-D-The-AArch64-System-Level-Architecture/-Chapter-D10-The-Memory-Tagging-Extension/-D10-1-Introduction}{Manual}.
-\item \label{org1303db8} Watson, R. N. M. et al. (2023). \emph{Capability Hardware
+\item \label{org82cf0e3} Watson, R. N. M. et al. (2023). \emph{Capability Hardware
 Enhanced RISC Instructions: CHERI Instruction-Set Architecture
 (Version 9)}. University of Cambridge, UCAM-CL-TR-987.
 \href{https://doi.org/10.48456/tr-987}{Informe}.
-\item \label{orgd5c62f6} RISC-V International. \emph{RISC-V J Extension}. Repositorio de
+\item \label{orge3df95f} RISC-V International. \emph{RISC-V J Extension}. Repositorio de
 trabajo del grupo de lenguajes dinámicos.
 \href{https://github.com/riscv/riscv-j-extension}{Repositorio}.
 \href{https://docs.riscv.org/reference/isa/v20260120/priv/zpm.html}{Especificación ratificada de enmascarado de punteros, v1.0}.
-\item \label{org9781be5} RISC-V International (2026). \emph{The RISC-V Instruction Set
+\item \label{org785fe4d} RISC-V International (2026). \emph{The RISC-V Instruction Set
 Manual, Volume I: Unprivileged Architecture}. Versión 20260120,
 §35.1.
 \href{https://docs.riscv.org/reference/isa/v20260120/unpriv/rv-32-64g.html}{Mapa de códigos de operación}.
-\item \label{org159920f} Maas, M., Asanović, K. y Kubiatowicz, J. (2018). \emph{A
+\item \label{org84f8d34} Maas, M., Asanović, K. y Kubiatowicz, J. (2018). \emph{A
 Hardware Accelerator for Tracing Garbage Collection}. 45th
 ACM/IEEE International Symposium on Computer Architecture.
 \href{https://people.eecs.berkeley.edu/\~krste/papers/maas-isca18-hwgc.pdf}{Texto del artículo}.
-\item \label{org65c6c1e} Froggey y colaboradores. \emph{Mezzano: An Operating System
+\item \label{org6c7c0a7} Froggey y colaboradores. \emph{Mezzano: An Operating System
 Written in Common Lisp}.
 \href{https://github.com/froggey/Mezzano}{Repositorio}.
-\item \label{orgb15854d} Turley, F. (2010). \emph{An Introduction to PRINCE2}, v1.1,
+\item \label{org437b2e5} Turley, F. (2010). \emph{An Introduction to PRINCE2}, v1.1,
 y \emph{The PRINCE2 Training Manual}, caps. 8, 9 y 11.
-\item \label{org6862b52} SpinalHDL. \emph{VexiiRiscv}. Núcleo RISC-V configurable en
+\item \label{org5f17e18} SpinalHDL. \emph{VexiiRiscv}. Núcleo RISC-V configurable en
 RV32 y RV64.
 \href{https://github.com/SpinalHDL/VexiiRiscv}{Documentación del núcleo}.
-\item \label{orga70771b} Digilent. \emph{Arty A7-100T: Artix-7 FPGA Development Board}.
+\item \label{org356abf4} Digilent. \emph{Arty A7-100T: Artix-7 FPGA Development Board}.
 \href{https://digilent.com/shop/arty-a7-100t-artix-7-fpga-development-board/}{Ficha técnica}.
-\item \label{org698c598} AMD. \emph{Vivado Design Suite User Guide: Power Analysis and
+\item \label{org5077841} AMD. \emph{Vivado Design Suite User Guide: Power Analysis and
 Optimization} (UG907).
 \href{https://docs.amd.com/r/en-US/ug907-vivado-power-analysis-optimization}{Guía}.
-\item \label{org0a94c9d} Hill, M. D. et al. (1986). \emph{SPUR: A VLSI Multiprocessor
+\item \label{orgc4c97ff} Hill, M. D. et al. (1986). \emph{SPUR: A VLSI Multiprocessor
 Workstation}. Universidad de California, Berkeley, UCB/CSD-86-273.
 \href{https://www2.eecs.berkeley.edu/Pubs/TechRpts/1986/6083.html}{Informe técnico}.
-\item \label{orgf9f63f1} Goldman, D. (2026). \emph{LM-1: A Many-Tile Dynamic-Object
+\item \label{org23b484e} Goldman, D. (2026). \emph{LM-1: A Many-Tile Dynamic-Object
 Processor for Lisp}. Especificación de arquitectura, borrador 0.1.
 \href{https://github.com/dgoldman0/lisp-machine-LM1}{Documentación técnica}.
 \end{enumerate}

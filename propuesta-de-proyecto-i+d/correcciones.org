@@ -1,0 +1,35 @@
+* Introducción
+Este documento sirve el propósito de recoger notas de corrección de
+las secciones de la memoria para que el agente lo corrija y disponga
+de una corrección extensa sin necesidad de muchos prompts.
+
+Estoy leyendo el fichero de la propuesta I+D e iré escribiendo en este
+fichero las cosas que quiero cambiar.
+
+* Portada
+Creo que la especificación de lo que es I+D+I en el subtítulo sobra:
+no hace falta (investigación, desarrollo e innovación).
+
+* 1. Introduccion y antecedentes.
+Me parece que ha habido una mejora general, ahora me entero más de
+todo, creo que está todo más claro.
+
+* 2. Objetivos
+Me parece que los objetivos están bien definidos, porque la pregunta
+es clara y tampoco hay mucho más que hacer. Sin embargo, la extensión
+que aparece en la guía es de ~1/2 páginas.  No se si se puede rellenar
+los objetivos con algo de texto que mencione alguna referencia
+bibliográfica o haga referencia a las oportunidades de desarrollo
+anteriormente comentadas.
+
+* 3. Equipo y medios
+Me parece bien incluirlo, aunque como no está en la guía creo que es
+normal en este tipo de documentos. ¿Puedes verificarlo?
+
+* 4. Planificación y cronograma
+Aquí hay algo muy importante que hay que corregir y quitar. "al margen
+del calendario de la asignatura". El documento debe ser autocontenido
+y aunque sea parte de una asignatura deber simular en todo momento ser
+real y no hacer este tipo de referencias.
+
+
