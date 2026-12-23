@@ -14,28 +14,33 @@
 #+LATEX_HEADER: \setlength{\emergencystretch}{2em}
 #+LATEX_HEADER: \usepackage{enumitem}
 #+LATEX_HEADER: \setlist[enumerate]{itemsep=2pt}
-#+LATEX_HEADER: \usepackage{booktabs,float,tabularx}
+#+LATEX_HEADER: \usepackage{booktabs,float,tabularx,caption}
 #+LATEX_HEADER: \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 #+LATEX_HEADER: \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 #+LATEX_HEADER: \renewcommand{\arraystretch}{1.08}
 #+LATEX_HEADER: \hypersetup{hidelinks}
-#+LATEX_HEADER: \author{}
+#+LATEX_HEADER: \AddToHook{cmd/section/before}{\clearpage}
 
 #+begin_abstract
-Se propone comparar dos formas de operar con valores etiquetados en
-Lisp (de /List Processor/): con asistencia del procesador y por
-software. Se usará un núcleo de 32 bits con la arquitectura abierta
-RISC-V (RISC significa /Reduced Instruction Set Computer/ y V designa
-el quinto diseño de Berkeley). Se ensayarán la aritmética con
-comprobación de tipos, el acceso a listas y una barrera de escritura
-que registra referencias de objetos antiguos a jóvenes. Las dos
-configuraciones se probarán en la misma FPGA (/Field-Programmable
-Gate Array/), un circuito de lógica reconfigurable. Se compararán
-el tiempo, el tamaño del código, los recursos lógicos y la energía
-dinámica estimada por ejecución, por grupo de instrucciones. En
-nueve meses se prevé obtener un prototipo y un protocolo reproducible.
-El equipo previsto consta de cinco perfiles, con una dedicación de 14
-meses-persona aportada por el centro.
+Para sumar dos enteros, el intérprete Lisp comprueba primero las
+etiquetas de ambos valores. Al recorrer una lista, debe reconocer cada
+celda antes de leerla. El objetivo es determinar si conviene reunir
+esas operaciones frecuentes en instrucciones de un procesador RISC-V
+de 64 bits. La prueba decisiva será si un programa Lisp completo
+tarda menos, incluso cuando también dedica tiempo a esperar datos de
+la memoria o a recuperar espacio para nuevos objetos.
+
+Se construirán dos versiones del mismo procesador en una FPGA
+(/Field-Programmable Gate Array/), un circuito de lógica
+reconfigurable. Una hará las comprobaciones por software; la otra
+podrá usar instrucciones para aritmética, acceso a listas y registro
+de escrituras entre generaciones de objetos. Ambas ejecutarán el mismo
+intérprete y el mismo recolector. Cada grupo de instrucciones se
+ensayará solo y en combinación con los demás. Se medirán por separado
+el tiempo y el tamaño del código, los recursos de la FPGA y la energía
+dinámica estimada por ejecución. En nueve meses, con cinco perfiles y
+14 meses-persona aportados por el centro, se prevé entregar el
+prototipo, los datos y un protocolo para repetir la comparación.
 #+end_abstract
 
 * Introducción y antecedentes
@@ -60,28 +65,34 @@ reunir varias operaciones de software. Su utilidad depende de cuántas
 veces se ejecute, de cuánto tarde y de los accesos a memoria que sigan
 siendo necesarios.
 
-La cuestión interesa en sistemas empotrados, que se diseñan para una
-tarea concreta y suelen disponer de recursos limitados. Un programa
-más corto puede dejar más memoria para los datos. Sin embargo, añadir
-lógica al procesador puede elevar la potencia o limitar la velocidad
-del reloj. Si la nueva instrucción ahorra ciclos pero cada ciclo dura
-más, el programa puede tardar lo mismo o incluso más.
+El objetivo es reducir el trabajo que se repite en esas operaciones
+sin cambiar el resultado ni las comprobaciones que exige Lisp. Si
+ocupan una parte apreciable de la ejecución, reunirlas en el
+procesador podría acelerar el programa completo. En cambio, la lógica
+adicional podría alargar el ciclo de reloj: una instrucción menos no
+compensa necesariamente que todas las demás tarden más.
 
-La FPGA permite ensayar las dos versiones del procesador en la misma
-placa, con la misma organización de memoria y sin fabricar un circuito
-a medida. La comparación separará el coste de añadir la lógica del
-beneficio de usarla. Los recursos y la frecuencia obtenidos dependen
-de cómo se distribuya y conecte el circuito en esa FPGA.
+En sistemas empotrados, que suelen tener poca memoria y un consumo
+limitado, el tamaño del programa también importa. Un intérprete más
+compacto dejaría más espacio para los objetos Lisp, aunque no los
+procesara más deprisa. La lógica nueva también podría consumir más
+potencia; por eso interesa la energía por trabajo terminado.
+
+Se propone usar una FPGA porque se puede reconfigurar la misma placa
+para ejecutar el diseño de referencia y el ampliado. Así se conserva
+la organización de memoria y se puede atribuir la diferencia al
+cambio de procesador. La frecuencia y los recursos medidos serán los
+de esa implementación, no los de un chip fabricado a medida.
 
 ** Máquinas Lisp y gestión de memoria
 
-Las máquinas Lisp eran computadores diseñados para ejecutar este
-lenguaje. Trasladaban al procesador parte del trabajo que, en un
-computador de propósito general, se efectúa por software. En el
-modelo 3600 de Symbolics y en su procesador Ivory, algunos bits de
-cada palabra identificaban el tipo de valor ([[sym3600][1]],
-[[ivory][3]]). El recolector de la 3600 usaba esas etiquetas para
-distinguir referencias de otros valores ([[moongc][2]]).
+Symbolics fabricaba computadores de propósito general diseñados para
+ejecutar Lisp: en ellos se escribían tanto las aplicaciones como el
+software del sistema. En la máquina 3600 y, más tarde, en el
+microprocesador Ivory, cada palabra incluía bits que identificaban el
+tipo de valor ([[sym3600][1]], [[ivory][3]]). El procesador podía
+consultarlos al operar y el recolector de la 3600 podía distinguir
+una referencia que debía seguir de un simple número ([[moongc][2]]).
 
 Un recolector de basura recupera automáticamente la memoria de objetos
 que el programa ya no puede alcanzar. Si se pierde el acceso a una
@@ -122,8 +133,13 @@ También describió asistencia hardware para detectar esas escrituras.
 En este proyecto se usará el mismo recolector en las dos variantes y
 se comparará el registro por software con el asistido por hardware.
 
-Gabriel reunió programas de prueba para comparar implementaciones de
-Lisp ([[gabriel][5]]). De esa colección se adaptarán tres cargas:
+Richard P. Gabriel, investigador de implementaciones de Lisp, abordó
+otra pregunta: ¿por qué dos sistemas que ejecutan el mismo lenguaje
+rinden de modo distinto? Reunió programas con patrones de trabajo
+diferentes y publicó medidas comparables ([[gabriel][5]]). No eran
+pruebas exclusivas del recolector: construir listas crea objetos que
+más tarde habrá que recoger; restar enteros inmediatos no crea una
+celda en cada resta. De esa colección se adaptarán tres cargas:
 ~TAK~ realiza llamadas recursivas y restas de enteros; ~DERIV~ calcula
 una derivada simbólica recorriendo y construyendo listas; ~DESTRUCT~
 modifica las celdas de listas ya construidas. ~BOYER~, que reescribe
@@ -135,6 +151,10 @@ referencias de objetos antiguos a jóvenes.
 
 ** Estado del arte
 
+En arquitecturas actuales se usan etiquetas para que el procesador
+pueda comprobar propiedades de los datos durante la ejecución. La
+etiqueta acompaña al valor o a la memoria; es la instrucción la que
+indica qué comprobación hacer. Dos ejemplos ilustran la diferencia.
 En los sistemas de protección de memoria, una etiqueta puede ayudar a
 comprobar si un acceso es válido. Con Arm MTE (/Memory Tagging
 Extension/) cada bloque de memoria de 16 bytes tiene una etiqueta,
@@ -148,21 +168,20 @@ CHERI (/Capability Hardware Enhanced RISC Instructions/) usa
 rango de memoria se puede usar y con qué permisos, por ejemplo, solo
 para lectura. Una etiqueta protegida indica si la capacidad es válida.
 Escribir los bits de una capacidad como datos ordinarios no le otorga
-esa validez ([[cheri][7]]). En el prototipo Lisp, en cambio, los bits
-bajos de cada palabra indican si el valor es un entero, una referencia
-u otro tipo. La etiqueta sirve para interpretar el valor, no para
-conceder permisos de acceso a memoria.
+esa validez ([[cheri][7]]).
 
-La iniciativa J de RISC-V estudia cómo facilitar la ejecución de
-lenguajes dinámicos ([[jext][8]]). Una de las técnicas es el
-enmascarado de punteros: el procesador ignora ciertos bits altos al
-calcular la dirección, de modo que el software puede guardar allí
-información adicional. También se han estudiado las escrituras que
-conviene registrar para el recolector. Estos trabajos no definen, por
-ejemplo, qué debe hacer una suma Lisp si recibe un operando de otro
-tipo o si el resultado desborda. El prototipo identificará las nuevas
-instrucciones con códigos que RISC-V reserva para extensiones propias
-([[riscv][9]]), sin modificar las instrucciones estándar.
+El prototipo Lisp tiene otro fin: reconocer un entero o una celda de
+lista y efectuar la operación correspondiente. Los tres bits bajos de
+cada valor indicarán su tipo; no concederán permisos de acceso. La
+iniciativa J de RISC-V es el antecedente actual más próximo por su
+interés en los lenguajes dinámicos ([[jext][8]]). De esa línea procede
+el enmascarado de punteros: en RV64, con la extensión correspondiente
+activa, el procesador puede ignorar ciertos bits altos de la dirección
+en un acceso a datos. El estándar no interpreta esos bits como tipos
+Lisp ni define qué hacer si una suma recibe una lista o se desborda.
+El proyecto especificará esas operaciones usando códigos reservados
+para extensiones propias ([[riscv][9]]); no requerirá enmascarado de
+punteros ni modificará instrucciones estándar.
 
 Maas y colaboradores ensayaron un acelerador de recolección para Java
 cerca del controlador de memoria. Usaron Rocket Chip, un generador de
@@ -174,6 +193,15 @@ se ejecuta Lisp, para que el recolector sepa qué tarjetas revisar
 después. El trazado se hará por software en las dos variantes, de modo
 que se pueda medir el aporte específico del registro.
 
+Un antecedente directo es SPUR, una estación de trabajo diseñada en
+Berkeley. Hill y colaboradores incorporaron etiquetas de tipo al
+procesador RISC para que pudiera operar con datos Lisp sin delegar
+cada comprobación en una secuencia de software ([[spur][16]]). En un
+diseño reciente, LM-1, Goldman propone repartir el trabajo entre
+varias unidades e incluye aritmética etiquetada y escrituras con
+barrera ([[lmone][17]]). Su especificación es un borrador de diseño,
+no una medida del beneficio de cada instrucción. Aquí se conservará
+un solo núcleo para poder medir precisamente esas diferencias.
 Mezzano explora otra vía: es un sistema operativo escrito en Common
 Lisp que incorpora su propio recolector generacional y se ejecuta en
 procesadores convencionales ([[mezzano][11]]). Un coprocesador para
@@ -184,19 +212,25 @@ núcleo y se acortan operaciones pequeñas que ejecuta con frecuencia.
 
 ** Cuestión abierta, contribución y alcance
 
-Falta saber si el ahorro de instrucciones compensa el coste de añadir
-lógica a la FPGA. Una prueba aritmética puede ahorrar trabajo en cada
-suma; al recorrer una lista, en cambio, el procesador puede pasar más
-tiempo esperando por la memoria que comprobando etiquetas. La barrera
-solo se usa cuando se modifica la memoria y su efecto depende de las
-referencias entre generaciones. Por eso se estudiará cada ayuda por
-separado y se comprobará qué se gana al combinarlas.
+Las máquinas Lisp y SPUR muestran que se pueden tratar los tipos en
+hardware ([[ivory][3]], [[spur][16]]). La iniciativa J facilita usar
+punteros con metadatos ([[jext][8]]) y LM-1 propone operaciones Lisp
+más amplias ([[lmone][17]]). Queda abierta una pregunta más concreta:
+en un mismo núcleo RISC-V de 64 bits, ¿qué parte del tiempo y de la
+energía de un programa se ahorra con cada ayuda y a qué coste en
+circuito? Al recorrer una lista puede dominar la espera por los datos;
+al modificarla, la barrera solo será útil para el recolector si hay
+referencias que registrar.
 
-Un programa más pequeño no siempre es más rápido. Si la suma está
-escrita una sola vez, acortarla ahorra pocos bytes, aunque la prueba
-la ejecute miles de veces. También se pueden ahorrar bytes sin apenas
-ahorrar tiempo si el procesador pasa la mayor parte del tiempo
-esperando por la memoria. Se darán ambas medidas por separado.
+Un programa más pequeño no siempre es más rápido. Por ejemplo, al
+sumar los elementos de una lista, el intérprete guarda una sola copia
+del código de la suma, pero lo ejecuta una vez por elemento. Sustituir
+varias instrucciones por una ahorra espacio una sola vez; el posible
+ahorro de tiempo se repite en cada vuelta. Si se conoce el tipo de
+antemano, un compilador puede omitir la comprobación; si cada elemento
+puede ser distinto, el intérprete debe verificarlo. La ayuda propuesta
+integra esa verificación en la operación. Se contarán por separado los
+bytes de código y los ciclos de la ejecución completa.
 
 Se compararán dos versiones del mismo procesador con la misma
 representación de valores, el mismo intérprete y el mismo recolector.
@@ -206,18 +240,20 @@ Para saber qué se gana al usarlas, se probarán juntas y por separado.
 Se indicará en qué pruebas compensa el coste y en cuáles es mejor
 hacer las operaciones por software.
 
-El estudio se limita a las operaciones Lisp que requieren las pruebas,
-a un núcleo RV32I (conjunto base de instrucciones enteras de RISC-V de
-32 bits) y a una placa FPGA. No se pretende reproducir una máquina
-Lisp clásica ni implementar Common Lisp completo. El protocolo y los
-datos permitirán repetir la comparación y ver qué habría que adaptar
-para usar otra placa u otro intérprete.
+Se usará RV64I, la base entera de RISC-V con registros de 64 bits.
+La V identifica el quinto diseño de Berkeley, no un número de
+instrucciones. En RV64I una instrucción base ocupa 32 bits aunque
+opere con dos registros de 64. Una palabra más ancha permite guardar
+enteros inmediatos mayores; no deja automáticamente bits de dirección
+libres. Aquí se aprovechará la alineación de los objetos. El estudio
+abarca un núcleo, una placa y el subconjunto de Lisp de las pruebas;
+no pretende comparar RV32 con RV64 ni implementar Common Lisp entero.
 
 * Objetivos
 
 *Objetivo general.* Determinar cuándo conviene añadir al procesador
-RISC-V, implementado en una FPGA, instrucciones para operar con
-valores Lisp etiquetados.
+RISC-V de 64 bits, implementado en una FPGA, instrucciones para operar
+con valores Lisp etiquetados.
 
 *Objetivos parciales:*
 
@@ -360,12 +396,12 @@ incidencias y los cambios, y su efecto en el plazo y el presupuesto.
 
 ** Diseño e implementación (T1 a T3)
 
-Se usará VexRiscv, un diseño de procesador configurable, con RV32I. No
-se usarán cachés, es decir, memorias rápidas que guardan copias de
-los datos o instrucciones usados recientemente. Se empleará la memoria
-interna de la FPGA. SpinalHDL permite añadir instrucciones al diseño
-([[vex][13]]); para leer y escribir se usará la misma conexión a la
-memoria. En la Digilent Arty A7-100T ([[arty][14]]) se mantendrán las
+Se configurará VexiiRiscv, el sucesor de VexRiscv, con un solo núcleo
+RV64I y sin cachés ([[vex][13]]). Se usarán los bloques de memoria
+interna de la FPGA. El diseño en SpinalHDL permite añadir la lógica
+de las instrucciones sin cambiar el circuito de referencia. Los dos
+núcleos tendrán la misma conexión para leer y escribir en memoria
+y se ensayarán en la Digilent Arty A7-100T ([[arty][14]]), con las
 mismas direcciones de memoria y de periféricos y el mismo espacio para
 los objetos Lisp (el /montón/). Se usará GCC (/GNU Compiler
 Collection/) para compilar, Verilator para simular y Vivado para
@@ -379,10 +415,11 @@ conectado por USB (/Universal Serial Bus/). Los informes de
 temporización y potencia procederán de Vivado.
 
 El intérprete se escribirá en C y ejecutará las operaciones Lisp que
-necesiten las pruebas. Ambas versiones usarán palabras de 32 bits con
-una etiqueta en los tres bits bajos. Las direcciones de las celdas
-serán múltiplos de ocho bytes: así sus tres bits bajos son cero y
-pueden guardar la etiqueta sin perder información de la dirección.
+necesiten las pruebas. Ambas versiones usarán palabras de 64 bits con
+una etiqueta en los tres bits bajos. Un entero inmediato con signo
+dispondrá de 61 bits, incluido el signo. Una celda de lista con dos
+campos de 64 bits ocupará 16 bytes de datos. Se alineará al menos a
+ocho bytes: así los tres bits bajos de su dirección real serán cero.
 ~LADD~ y ~LSUB~ comprobarán si los valores son del tipo esperado y si
 la suma o la resta cabe en el intervalo representable. ~LCAR~ y
 ~LCDR~ comprobarán si el valor se refiere a una celda y leerán el
@@ -390,7 +427,8 @@ primer campo o el enlace al resto de la lista, respectivamente. La
 especificación indicará qué hacer con la lista vacía (~nil~) y qué
 errores se devolverán. Las nuevas instrucciones se invocarán desde C
 mediante ensamblador en línea; la versión de referencia hará el mismo
-trabajo con instrucciones RV32I.
+trabajo con instrucciones RV64I. Se compilarán ambas versiones para
+RV64I y la interfaz binaria LP64, con punteros de 64 bits.
 
 Las dos versiones usarán el mismo recolector de dos generaciones.
 En la versión ampliada se comprobará la etiqueta del valor que se
@@ -471,6 +509,12 @@ umbrales. También se informará si no se alcanzan.
 
 ** Riesgos y contingencias
 
+Antes de integrar las ayudas se sintetizará el control RV64I para la
+Arty y se comprobará que la memoria interna admite el intérprete y el
+montón de las pruebas. Si falta espacio, se ajustarán las entradas de
+ambas versiones por igual antes de medir. Si el diseño no cabe, se
+distinguirán los resultados de simulación de los obtenidos en placa;
+no se sustituirá el control por otro de 32 bits.
 Si la memoria limita la frecuencia, primero se comprobarán las
 operaciones aritméticas y de listas y se dedicará más tiempo a la
 barrera. Si la barrera falla al final de T4, se hará por software y
@@ -527,12 +571,10 @@ y la publicación se registrarán por separado cuando se produzcan.
 
 ** Personal aportado por el centro
 
-Los 14 meses-persona los aportaría el centro. Para calcular el valor
-de esa aportación, se multiplica el coste mensual de cada perfil por
-los meses de dedicación. El coste incluye el sueldo y las
-cotizaciones a cargo del centro. Los importes se sustituirían por
-los costes certificados. La ayuda no pagaría salarios ni nuevas
-contrataciones.
+El centro aportaría los 14 meses-persona. Se valora cada perfil por
+su dedicación y su coste mensual, incluidas las cotizaciones. Antes
+de solicitar la ayuda se confirmarán la aportación y los costes
+certificados. No se solicitan salarios ni nuevas contrataciones.
 
 #+CAPTION: Valoración del personal por perfil y fuente de financiación, en euros (EUR).
 #+ATTR_LATEX: :align @{}lrrrr@{} :placement [H] :booktabs t
@@ -548,10 +590,9 @@ contrataciones.
 
 ** Gastos de ejecución solicitados
 
-Los importes son estimaciones. Tras el primer hito, LAB pedirá
-presupuestos para la placa y el analizador. La convocatoria indicará
-qué gastos cubre la ayuda. Se ha previsto un solo viaje nacional para
-presentar los resultados. El IP autorizará ese gasto si se acepta la
+Tras el primer hito, LAB pedirá presupuestos para la placa y el
+analizador. Antes de la solicitud se verificará qué gastos admite la
+convocatoria. El IP autorizará un viaje nacional si se acepta la
 contribución y el evento se celebra dentro del plazo.
 
 #+CAPTION: Detalle y justificación de los gastos directos.
@@ -569,6 +610,8 @@ contribución y el evento se celebra dentro del plazo.
 
 ** Resumen por fuente
 
+El coste valorado excluye las instalaciones compartidas y los gastos
+generales. Se solicitan 400 EUR para equipo y 900 EUR para difusión.
 #+CAPTION: Resumen de financiación del escenario propuesto, en EUR.
 #+ATTR_LATEX: :align @{}lrrr@{} :placement [H] :booktabs t
 | Concepto | Aporte del centro | Ayuda solicitada | Coste valorado |
@@ -578,13 +621,6 @@ contribución y el evento se celebra dentro del plazo.
 | Viajes, dietas e inscripción   | 0 | 900 | 900 |
 |----------+-------------------+------------------+----------------|
 | *Total*  |        *55.100* |          *1.300* |     *56.400* |
-
-El coste total reúne el trabajo aportado por el centro y el dinero
-que se solicita. No incluye el uso de instalaciones compartidas ni
-los gastos generales del centro. De la ayuda solicitada, 400 EUR son
-para el equipo y 900 EUR para difusión. Antes de presentar la
-solicitud se confirmará qué aporta el centro y qué gastos admite la
-convocatoria.
 
 * Revisión interna de la propuesta
 
@@ -632,6 +668,7 @@ cada uno de los cuatro criterios de la AEI y qué información falta.
 8. <<jext>> RISC-V International. /RISC-V J Extension/. Repositorio de
    trabajo del grupo de lenguajes dinámicos.
    [[https://github.com/riscv/riscv-j-extension][Repositorio]].
+   [[https://docs.riscv.org/reference/isa/v20260120/priv/zpm.html][Especificación ratificada de enmascarado de punteros, v1.0]].
 9. <<riscv>> RISC-V International (2026). /The RISC-V Instruction Set
    Manual, Volume I: Unprivileged Architecture/. Versión 20260120,
    §35.1.
@@ -646,14 +683,20 @@ cada uno de los cuatro criterios de la AEI y qué información falta.
 12. <<prince>> Turley, F. (2010). /An Introduction to PRINCE2/, v1.1,
     y /The PRINCE2 Training Manual/, caps. 8, 9 y 11. Material docente
     de apoyo.
-13. <<vex>> SpinalHDL. /VexRiscv: A FPGA Friendly 32-Bit RISC-V CPU
-    Implementation/.
-    [[https://github.com/SpinalHDL/VexRiscv][Documentación del núcleo]].
+13. <<vex>> SpinalHDL. /VexiiRiscv/. Núcleo RISC-V configurable en
+    RV32 y RV64.
+    [[https://github.com/SpinalHDL/VexiiRiscv][Documentación del núcleo]].
 14. <<arty>> Digilent. /Arty A7-100T: Artix-7 FPGA Development Board/.
     [[https://digilent.com/shop/arty-a7-100t-artix-7-fpga-development-board/][Ficha técnica]].
 15. <<ug907>> AMD. /Vivado Design Suite User Guide: Power Analysis and
     Optimization/ (UG907).
     [[https://docs.amd.com/r/en-US/ug907-vivado-power-analysis-optimization][Guía]].
+16. <<spur>> Hill, M. D. et al. (1986). /SPUR: A VLSI Multiprocessor
+    Workstation/. Universidad de California, Berkeley, UCB/CSD-86-273.
+    [[https://www2.eecs.berkeley.edu/Pubs/TechRpts/1986/6083.html][Informe técnico]].
+17. <<lmone>> Goldman, D. (2026). /LM-1: A Many-Tile Dynamic-Object
+    Processor for Lisp/. Especificación de arquitectura, borrador 0.1.
+    [[https://github.com/dgoldman0/lisp-machine-LM1][Documentación técnica]].
 
 # Material de estructura y redacción: enunciado «Actividad Proyecto
 # I+D», diapositivas MID_B2, memoria GCSmartGrid y resúmenes
