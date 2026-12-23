@@ -1,6 +1,6 @@
 # -*- fill-column: 70 -*-
 #+TITLE: Asistencia hardware para Lisp en RISC-V
-#+SUBTITLE: Propuesta preliminar de I+D+i (investigación, desarrollo e innovación)
+#+SUBTITLE: Propuesta preliminar de I+D+i
 #+AUTHOR: Isac Añor Santana
 #+LANGUAGE: es
 #+OPTIONS: toc:nil num:2 date:nil
@@ -259,6 +259,14 @@ no pretende comparar RV32 con RV64 ni implementar Common Lisp entero.
 RISC-V de 64 bits, implementado en una FPGA, instrucciones para operar
 con valores Lisp etiquetados.
 
+SPUR mostró que un procesador RISC puede comprobar los tipos de Lisp
+al operar con los datos ([[spur][16]]). La decisión pendiente es qué
+comprobaciones merece la pena incorporar. Por ejemplo, al sumar los
+elementos de una lista, comprobar los enteros en hardware podría
+acortar la suma sin reducir la espera para leer la celda siguiente.
+Por eso se medirá tanto la operación aislada como el programa que la
+utiliza: la decisión depende del tiempo que se ahorre en el conjunto.
+
 *Objetivos parciales:*
 
 1. *O1. Especificar las instrucciones y las pruebas.* Definir cómo se
@@ -324,11 +332,11 @@ reservas. La compra se limita al equipo específico del prototipo.
 
 * Planificación y cronograma
 
-Los meses se cuentan desde el inicio del proyecto, al margen del
-calendario de la asignatura. Siguiendo PRINCE2 (/Projects in
-Controlled Environments/), al final de cada etapa se comprueba un
-resultado, como una especificación o un prototipo, antes de aprobar
-el paso a la siguiente ([[prince][12]]).
+El cronograma abarca nueve meses desde el inicio del proyecto (M1).
+Al final de cada etapa, el IP revisará el resultado previsto, como la
+especificación o el prototipo, antes de autorizar la etapa siguiente,
+de acuerdo con PRINCE2 (/Projects in Controlled Environments/)
+([[prince][12]]).
 
 ** Calendario y dependencias
 
@@ -685,8 +693,7 @@ cada uno de los cuatro criterios de la AEI y qué información falta.
     Written in Common Lisp/.
     [[https://github.com/froggey/Mezzano][Repositorio]].
 12. <<prince>> Turley, F. (2010). /An Introduction to PRINCE2/, v1.1,
-    y /The PRINCE2 Training Manual/, caps. 8, 9 y 11. Material docente
-    de apoyo.
+    y /The PRINCE2 Training Manual/, caps. 8, 9 y 11.
 13. <<vex>> SpinalHDL. /VexiiRiscv/. Núcleo RISC-V configurable en
     RV32 y RV64.
     [[https://github.com/SpinalHDL/VexiiRiscv][Documentación del núcleo]].
