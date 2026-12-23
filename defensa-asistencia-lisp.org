@@ -1,0 +1,154 @@
+# -*- fill-column: 70 -*-
+#+TITLE: Asistencia hardware para Lisp en RISC-V
+#+SUBTITLE: ¿Compensa comprobar los tipos en el procesador?
+#+AUTHOR: Isac Añor Santana
+#+DATE:
+#+LANGUAGE: es
+#+STARTUP: beamer
+#+OPTIONS: H:1 toc:nil num:nil
+#+LATEX_CLASS: beamer
+#+LATEX_CLASS_OPTIONS: [aspectratio=169,11pt]
+#+LATEX_COMPILER: pdflatex
+#+BEAMER_FRAME_LEVEL: 1
+#+BEAMER_HEADER: \definecolor{tinta}{HTML}{174C5C}
+#+BEAMER_HEADER: \setbeamercolor{structure}{fg=tinta}
+#+BEAMER_HEADER: \setbeamercolor{frametitle}{fg=white,bg=tinta}
+#+BEAMER_HEADER: \setbeamertemplate{navigation symbols}{}
+#+BEAMER_HEADER: \setbeamertemplate{footline}[frame number]
+
+#+begin_comment
+Guion de defensa. Los intervalos son acumulados desde el inicio.
+
+0:00–0:25 | Portada
+Imaginemos que un programa pasa buena parte del día recorriendo
+listas. ¿Qué pasaría si el procesador supiera reconocer una celda de
+lista? Podría ahorrarnos instrucciones en cada paso. Quiero averiguar
+si ese ahorro se nota cuando medimos el programa entero. Lo estudiaré
+con un intérprete de Lisp y dos versiones del mismo procesador.
+#+end_comment
+
+* Leer el primer elemento cuesta más que una lectura
+
+En Lisp, una variable puede contener la lista =(7 9)= o el entero =7=.
+Antes de leer el primer elemento, hay que distinguirlos.
+
+\[
+  \mathtt{(7\ 9)} \quad\longrightarrow\quad
+  \boxed{\;7\mid\bullet\;} \longrightarrow \boxed{\;9\mid\mathtt{nil}\;}
+\]
+
+*Hoy, por software:* comprobar la etiqueta, obtener la dirección y
+leer el campo. Al recorrer la lista se repite la comprobación.
+
+#+begin_comment
+0:25–1:10 | El problema
+En el dibujo hay dos celdas. La primera guarda el siete y un enlace
+a la segunda. El siete de la izquierda, tomado por sí solo, es otra
+cosa: es un entero, no una dirección en la que se pueda leer. El
+intérprete los distingue porque reserva unos bits de cada palabra
+como etiqueta. Esa comprobación es necesaria para detectar errores.
+No propongo quitarla. La pregunta es si conviene hacerla en el mismo
+paso que la lectura. Si después hay que esperar a la memoria, puede
+que ahorremos instrucciones sin ganar apenas tiempo.
+#+end_comment
+
+* Tres operaciones que merece la pena comparar
+
+- *Enteros:* sumar o restar comprobando el tipo y el desbordamiento.
+- *Listas:* comprobar que el valor es una celda y leer su primer
+  campo o su enlace al resto de la lista.
+- *Memoria:* si un objeto antiguo pasa a apuntar a uno joven, marcar
+  el bloque donde se ha escrito la referencia.
+
+El recolector seguirá siendo software. Solo se asistirá el registro
+de la escritura.
+
+#+begin_comment
+1:10–2:00 | Alcance
+Las máquinas Lisp ya incorporaban instrucciones para valores con
+etiquetas. Aquí no se trata de reproducir una máquina completa.
+Quiero aislar tres operaciones pequeñas en un núcleo RISC-V. Las dos
+primeras aparecen al calcular y recorrer listas. La tercera sirve
+para que el recolector encuentre objetos jóvenes que siguen en uso.
+Si una celda antigua guarda una referencia nueva, interesa recordar
+dónde se escribió: en la siguiente recolección bastará con revisar
+los bloques marcados de la zona antigua. Esa marca se hará en ambas
+versiones; lo que cambia es cuánto trabajo exige hacerla.
+#+end_comment
+
+* Un mismo intérprete, dos versiones del procesador
+
+| Versión en la misma FPGA | Qué se ejecutará                       |
+|--------------------------+----------------------------------------|
+| RISC-V sin modificar     | Las tres operaciones por software      |
+| RISC-V ampliado          | Primero, el mismo programa sin ayudas  |
+| RISC-V ampliado          | Cada ayuda por separado y las tres juntas |
+
+*Misma frecuencia, memoria y entradas.* Antes de medir, ambas
+versiones deberán dar los mismos resultados y los mismos errores.
+
+#+begin_comment
+2:00–3:00 | El experimento
+Usaré una FPGA, es decir, una placa en la que puedo cambiar el
+circuito sin cambiar de equipo. En la Arty A7 probaré dos versiones
+del núcleo VexiiRiscv de 64 bits. Primero ejecutaré el mismo binario
+sin usar las instrucciones nuevas. Así puedo distinguir el coste de
+añadir el circuito del beneficio de usarlo. Después activaré una
+ayuda cada vez y por último las tres juntas. No supondré que sus
+ventajas se suman. Fijaré las entradas y el estado inicial de la
+memoria. Antes de cronometrar comprobaré, por ejemplo, que una suma
+fuera de rango produce el mismo error en las dos versiones. Un
+resultado rápido pero incorrecto no entra en la comparación.
+#+end_comment
+
+* ¿Qué contaría como mejora?
+
+*Tres cargas distintas:* =TAK= hace llamadas y restas; =DERIV=
+construye listas; =DESTRUCT= modifica listas existentes.
+
+| Criterio frente al control          | Umbral propuesto |
+|-------------------------------------+------------------|
+| Tiempo relativo (media geométrica)  | $\leq 0{,}90$    |
+| Tamaño del código del intérprete    |  Al menos 5 % menos |
+| Recursos lógicos de la FPGA (LUT)   |  Como máximo 15 % más |
+
+Se informará de cada prueba, aunque el promedio sea favorable.
+
+#+begin_comment
+3:00–4:10 | Cómo leer las medidas
+Cronometraré al menos diez ejecuciones por prueba y versión, a la
+misma frecuencia. Para cada prueba dividiré la mediana del tiempo
+con las tres ayudas por la mediana del control. Si una prueba pasa
+de diez a nueve segundos, su cociente es cero coma nueve. Es un
+ejemplo del cálculo, no una predicción. Para el criterio conjunto
+usaré la media geométrica de los tres cocientes. Publicaré también
+los tres por separado: una mejora en listas podría ocultar una
+pérdida en aritmética. Los otros dos límites se refieren a los bytes
+de instrucciones del intérprete y a las tablas lógicas de la FPGA.
+Estimaré además la energía por ejecución. Y comprobaré la frecuencia
+máxima que admitiría cada circuito: una instrucción más potente puede
+hacer que todo el procesador tenga que ir más despacio.
+#+end_comment
+
+* Nueve meses para decidir qué instrucciones conservar
+
+- *Meses 1–2:* fijar la especificación y las pruebas.
+- *Meses 3–7:* construir la referencia, desarrollar las ayudas e
+  integrar ambos diseños en la placa.
+- *Meses 8–9:* medir y publicar el prototipo, los datos y el protocolo.
+
+*Conclusión buscada:* qué operaciones conviene llevar al procesador
+y cuáles conviene seguir haciendo por software.
+
+#+begin_comment
+4:10–5:00 | Cierre
+El primer paso será acordar qué debe devolver cada instrucción y
+probar en simulación que el intérprete arranca. Después construiré
+la referencia software y la compararé con el circuito, antes de
+integrarlo en la placa. Reservaré los dos últimos meses para medir y
+publicar lo necesario para repetir la comparación. El resultado útil
+no tiene por qué ser incorporar las tres ayudas. Si una reduce el
+tiempo y otra solo ocupa más lógica, la recomendación será distinta
+para cada una. Lo que quiero poder defender al final es qué merece
+un sitio en este procesador, para estas cargas, y con qué evidencia.
+#+end_comment
