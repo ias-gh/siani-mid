@@ -22,9 +22,13 @@
 #+LATEX_HEADER: \AddToHook{cmd/section/before}{\clearpage}
 
 #+begin_abstract
-Para sumar dos enteros, el intérprete Lisp comprueba primero las
-etiquetas de ambos valores. Al recorrer una lista, debe reconocer cada
-celda antes de leerla. El objetivo es determinar si conviene reunir
+Lisp es una familia de lenguajes de programación en los que se usan
+listas para representar tanto datos como operaciones. Un intérprete
+Lisp es un programa que lee esas expresiones y realiza las
+operaciones que indican. Por ejemplo, antes de sumar dos enteros,
+comprueba las etiquetas que indican el tipo de cada valor. Al
+recorrer una lista, debe reconocer cada celda antes de leerla.
+El objetivo es determinar si conviene reunir
 esas operaciones frecuentes en instrucciones de un procesador RISC-V
 de 64 bits. La prueba decisiva será si un programa Lisp completo
 tarda menos, incluso cuando también dedica tiempo a esperar datos de
