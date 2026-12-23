@@ -26,13 +26,13 @@ Lisp es una familia de lenguajes de programación en los que se usan
 listas para representar tanto datos como operaciones. Un intérprete
 Lisp es un programa que lee esas expresiones y realiza las
 operaciones que indican. Por ejemplo, antes de sumar dos enteros,
-comprueba las etiquetas que indican el tipo de cada valor. Al
-recorrer una lista, debe reconocer cada celda antes de leerla.
-El objetivo es determinar si conviene reunir
-esas operaciones frecuentes en instrucciones de un procesador RISC-V
-de 64 bits. La prueba decisiva será si un programa Lisp completo
-tarda menos, incluso cuando también dedica tiempo a esperar datos de
-la memoria o a recuperar espacio para nuevos objetos.
+comprueba las etiquetas que identifican el tipo de cada valor. Al
+recorrer una lista, debe reconocer cada celda antes de leerla. Se
+estudiará si conviene incorporar esas comprobaciones a las propias
+instrucciones de un procesador RISC-V de 64 bits. La prueba decisiva
+será si un programa Lisp completo tarda menos, incluso cuando también
+dedica tiempo a esperar datos de la memoria o a recuperar espacio
+para nuevos objetos.
 
 Se construirán dos versiones del mismo procesador en una FPGA
 (/Field-Programmable Gate Array/), un circuito de lógica
@@ -42,9 +42,10 @@ de escrituras entre generaciones de objetos. Ambas ejecutarán el mismo
 intérprete y el mismo recolector. Cada grupo de instrucciones se
 ensayará solo y en combinación con los demás. Se medirán por separado
 el tiempo y el tamaño del código, los recursos de la FPGA y la energía
-dinámica estimada por ejecución. En nueve meses, con cinco perfiles y
-14 meses-persona aportados por el centro, se prevé entregar el
-prototipo, los datos y un protocolo para repetir la comparación.
+dinámica estimada por ejecución. Se prevé entregar el prototipo, los
+datos y el protocolo de comparación en nueve meses. Para ello se
+cuenta con una dedicación de 14 meses-persona entre cinco perfiles,
+pendiente de confirmación por el centro.
 #+end_abstract
 
 * Introducción y antecedentes
@@ -314,8 +315,10 @@ adscripción, la disponibilidad y la dotación antes del inicio.
 | VAL | Validación experimental. Equipo de trabajo | Pruebas independientes de los desarrollos RTL y del intérprete; campañas de medida, análisis y documentación de datos (O3 y O4). |
 | LAB | Apoyo de laboratorio. Equipo de trabajo | Compra y custodia de equipos, preparación del banco de pruebas, reservas y registro de incidencias (O2 y O3). |
 
-Repartido entre los nueve meses, el trabajo equivale a 1,56 personas
-a jornada completa. El equipo de validación comprobará los resultados
+Los cinco perfiles se repartirán el equivalente a 14 meses de trabajo
+a jornada completa. Como sus tareas se solapan, el proyecto durará
+nueve meses, con una dedicación media de 1,56 personas a jornada
+completa. El equipo de validación comprobará los resultados
 independientemente de quienes desarrollen el circuito y el intérprete.
 El IP dirigirá el diseño experimental y ayudará a interpretar los
 datos.
@@ -323,10 +326,10 @@ datos.
 ** Medios y aportaciones del centro
 
 Se prevé usar un banco compartido de electrónica digital y una
-estación de trabajo del centro, con acceso reservado en los meses
-séptimo y octavo (M7 y M8) para integración y ensayos. El centro
-aportaría los cinco perfiles, el espacio y el repositorio de trabajo.
-También aportaría instrumental si se realiza una medida auxiliar en
+estación de trabajo del centro. Se reservará el banco para integrar
+el prototipo en el séptimo mes (M7) y medirlo en el octavo (M8).
+El centro aportaría los cinco perfiles, el espacio y el repositorio
+de trabajo. También aportaría instrumental para una medida auxiliar en
 placa. El IP confirmará dichas aportaciones y LAB tramitará las
 reservas. La compra se limita al equipo específico del prototipo.
 
@@ -389,7 +392,7 @@ MP incluyen las revisiones y la preparación de entregables.
 #+ATTR_LATEX: :environment tabularx :width \linewidth :align @{}lcP{0.23\linewidth}Y@{} :placement [H] :booktabs t :font \small
 | Hito | Mes | Entregable | Criterio de aceptación |
 |------+-----+------------+------------------------|
-| H1 | M2 | Especificación y protocolo (T1) | Contrato de instrucciones aprobado. Antes de autorizar la compra, arranque en simulación con diálogo por consola serie y evaluación de una expresión con enteros y listas. |
+| H1 | M2 | Especificación y protocolo (T1) | Se aprueba la especificación de las instrucciones: entradas, resultados y errores. Antes de autorizar la compra, se comprueban en simulación el arranque, la consola serie y la evaluación de una expresión con enteros y listas. |
 | H2 | M4 | Referencia software (T2) | El control reproduce los resultados esperados y se ejecuta en placa. |
 | H3 | M6 | RTL y banco de pruebas (T3) | Pruebas de cada instrucción y registro de resultados. |
 | H4 | M7 | Prototipo integrado (T4) | Equivalencia funcional y temporización válida en las dos configuraciones a frecuencia común. Si procede, revisión formal del alcance. |
@@ -497,8 +500,10 @@ medir.
   conectado el circuito en la FPGA, se contarán las LUT (/Look-Up
   Tables/, que implementan funciones lógicas), los biestables (cada
   uno guarda un bit) y los bloques de RAM (/Random Access Memory/).
-  Se dará la frecuencia máxima estimada de cada diseño y se indicará
-  cómo afectaría al tiempo medido a la frecuencia común.
+  Se estimará además la frecuencia máxima de cada diseño. La prueba
+  a igual frecuencia permite comparar ciclos; para estimar el tiempo
+  al límite de cada diseño, se dividirán sus ciclos por su propia
+  frecuencia máxima. Se distinguirá esa proyección del tiempo medido.
 - *Energía.* Una vez conectado el circuito, Vivado estimará la
   potencia debida a los cambios de las señales usando trazas SAIF
   (/Switching Activity Interchange Format/; [[ug907][15]]). Se
@@ -509,15 +514,16 @@ medir.
   o la conclusión depende de ese supuesto, la estimación de energía
   no será concluyente. No mide el consumo total de la placa.
 
-Una vez comprobado que ambas versiones dan los mismos resultados y
-errores, se aplicarán tres umbrales preliminares. Se dividirá el
-tiempo con asistencia por el tiempo de control para cada una de las
-tres pruebas principales. La media geométrica de esos cocientes (la
-raíz cúbica de su producto) deberá ser de 0,90 o menos. La sección
-~.text~ deberá ser al menos un 5 % menor y el total de LUT no deberá
-superar un aumento del 15 %. Se indicará si la energía estimada sube
-o baja y qué pruebas empeoran, incluso si se cumplen los tres
-umbrales. También se informará si no se alcanzan.
+Antes de valorar la mejora se exigirá que ambas versiones den los
+mismos resultados y errores. Para cada prueba principal se dividirá
+la mediana del tiempo con las tres ayudas activas por la mediana del
+control. Un cociente de 0,90 significa que la prueba tarda un 10 %
+menos. Se fijan tres umbrales preliminares: que la media geométrica
+de los tres cocientes (la raíz cúbica de su producto) no supere 0,90,
+que la sección ~.text~ se reduzca al menos un 5 % y que el número de
+LUT no aumente más de un 15 % respecto del control. Se indicará qué
+umbrales se alcanzan, qué pruebas empeoran y si la energía estimada
+por ejecución sube o baja.
 
 ** Riesgos y contingencias
 
@@ -623,7 +629,9 @@ contribución y el evento se celebra dentro del plazo.
 ** Resumen por fuente
 
 El coste valorado excluye las instalaciones compartidas y los gastos
-generales. Se solicitan 400 EUR para equipo y 900 EUR para difusión.
+generales. De los 1.300 EUR solicitados, 400 se destinan al equipo y
+900 a la asistencia al congreso: 650 para viaje y dietas y 250 para
+la inscripción.
 #+CAPTION: Resumen de financiación del escenario propuesto, en EUR.
 #+ATTR_LATEX: :align @{}lrrr@{} :placement [H] :booktabs t
 | Concepto | Aporte del centro | Ayuda solicitada | Coste valorado |
@@ -645,7 +653,7 @@ cada uno de los cuatro criterios de la AEI y qué información falta.
 |----------+-------------------------------------|
 | Calidad y viabilidad | Objetivos, protocolo, hitos y contingencias. Confirmar acceso al banco de pruebas. |
 | Calidad y trayectoria del equipo | Perfiles complementarios y esfuerzo asignado. Confirmar adscripciones y adjuntar los currículos en la solicitud definitiva. |
-| Impacto esperado | Paquete reproducible, demostración y vía de difusión. Identificar a los destinatarios de la sesión de transferencia. |
+| Impacto esperado | Paquete reproducible, demostración y vía de difusión. Precisar a quién va dirigida la demostración interna. |
 | Adecuación del presupuesto | Desglose de costes y aportaciones por fuente. Sustituir estimaciones por cotizaciones y costes certificados. |
 
 * Bibliografía
