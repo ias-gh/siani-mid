@@ -1,6 +1,6 @@
 # -*- fill-column: 70 -*-
-#+TITLE: Asistencia hardware para Lisp en RISC-V
-#+SUBTITLE: ¿Compensa comprobar los tipos en el procesador?
+#+TITLE: ¿Puede un cambio en el procesador acelerar todo el programa?
+#+SUBTITLE: Asistencia hardware para Lisp en RISC-V
 #+AUTHOR: Isac Añor Santana
 #+DATE:
 #+LANGUAGE: es
@@ -10,145 +10,255 @@
 #+LATEX_CLASS_OPTIONS: [aspectratio=169,11pt]
 #+LATEX_COMPILER: pdflatex
 #+BEAMER_FRAME_LEVEL: 1
-#+BEAMER_HEADER: \definecolor{tinta}{HTML}{174C5C}
-#+BEAMER_HEADER: \setbeamercolor{structure}{fg=tinta}
-#+BEAMER_HEADER: \setbeamercolor{frametitle}{fg=white,bg=tinta}
+#+LATEX_HEADER: \usepackage{tikz}
+#+LATEX_HEADER: \usetikzlibrary{arrows.meta}
+#+BEAMER_HEADER: \definecolor{tinta}{HTML}{162938}
+#+BEAMER_HEADER: \definecolor{acento}{HTML}{08645D}
+#+BEAMER_HEADER: \definecolor{secundario}{HTML}{435665}
+#+BEAMER_HEADER: \definecolor{claro}{HTML}{E8F4F1}
+#+BEAMER_HEADER: \definecolor{gris}{HTML}{EFF3F6}
+#+BEAMER_HEADER: \setbeamercolor{normal text}{fg=tinta,bg=white}
+#+BEAMER_HEADER: \setbeamercolor{structure}{fg=acento}
+#+BEAMER_HEADER: \setbeamercolor{frametitle}{fg=tinta}
+#+BEAMER_HEADER: \setbeamercolor{mensaje}{fg=acento,bg=claro}
+#+BEAMER_HEADER: \setbeamerfont{frametitle}{size=\LARGE,series=\bfseries}
 #+BEAMER_HEADER: \setbeamertemplate{navigation symbols}{}
 #+BEAMER_HEADER: \setbeamertemplate{footline}[frame number]
+#+BEAMER_HEADER: \setbeamertemplate{frametitle}{
+#+BEAMER_HEADER:   \vspace{.33cm}\insertframetitle\par}
+#+BEAMER_HEADER: \newcommand{\mensaje}[1]{\par\medskip
+#+BEAMER_HEADER:   \begin{beamercolorbox}[sep=10pt,center,rounded=true]{mensaje}
+#+BEAMER_HEADER:     \large\bfseries #1
+#+BEAMER_HEADER:   \end{beamercolorbox}}
+#+BEAMER_HEADER: \tikzset{
+#+BEAMER_HEADER:   tarjeta/.style={fill=gris,rounded corners=6pt},
+#+BEAMER_HEADER:   foco/.style={tarjeta,fill=claro},
+#+BEAMER_HEADER:   flecha/.style={draw=acento,line width=1.1pt,
+#+BEAMER_HEADER:     -{Stealth[length=2.5mm]}},
+#+BEAMER_HEADER:   rotulo/.style={font=\bfseries\large,align=center},
+#+BEAMER_HEADER:   detalle/.style={align=center,text=secundario},
+#+BEAMER_HEADER:   icono/.style={draw=acento,line width=1.2pt,rounded corners=2pt}}
+
+#+BEAMER_HEADER: \setbeamertemplate{title page}{
+#+BEAMER_HEADER:   \begin{columns}[c,onlytextwidth]
+#+BEAMER_HEADER:     \begin{column}{.66\textwidth}
+#+BEAMER_HEADER:       {\color{acento}\bfseries PROPUESTA DE INVESTIGACIÓN\par}
+#+BEAMER_HEADER:       \medskip {\Huge\bfseries\inserttitle\par}
+#+BEAMER_HEADER:       \bigskip {\large\color{secundario}\insertsubtitle\par}
+#+BEAMER_HEADER:       \bigskip \insertauthor
+#+BEAMER_HEADER:     \end{column}
+#+BEAMER_HEADER:     \begin{column}{.31\textwidth}\centering
+#+BEAMER_HEADER:       \begin{tikzpicture}
+#+BEAMER_HEADER:         \fill[claro] (0,0) circle[radius=2cm];
+#+BEAMER_HEADER:         \foreach \p in {-0.75,-0.25,0.25,0.75} {
+#+BEAMER_HEADER:           \draw[icono] (\p,-1.50)--(\p,1.50);
+#+BEAMER_HEADER:           \draw[icono] (-1.50,\p)--(1.50,\p); }
+#+BEAMER_HEADER:         \filldraw[fill=white,icono] (-1.15,-1.15) rectangle (1.15,1.15);
+#+BEAMER_HEADER:         \fill[acento] (-.84,.84) circle[radius=.06cm];
+#+BEAMER_HEADER:         \node[rotulo,text=acento] at (0,0) {RISC-V};
+#+BEAMER_HEADER:       \end{tikzpicture}
+#+BEAMER_HEADER:     \end{column}
+#+BEAMER_HEADER:   \end{columns}}
 
 #+begin_comment
-Guion de defensa. Los intervalos son acumulados desde el inicio.
-
-0:00–0:25 | Portada
-Imaginemos que un programa pasa buena parte del día recorriendo
-listas. ¿Qué pasaría si el procesador supiera reconocer una celda de
-lista? Podría ahorrarnos instrucciones en cada paso. Quiero averiguar
-si ese ahorro se nota cuando medimos el programa entero. Lo estudiaré
-con un intérprete de Lisp y dos versiones del mismo procesador.
+0:00–0:30 | La pregunta
+¿Qué pasa si dejamos que el procesador se encargue directamente de
+algunas tareas que ahora hace un programa? Puede que cada tarea lleve
+menos pasos, pero eso no nos dice cuánto tiempo ahorrará el programa
+entero. Esa es la pregunta que quiero responder. Usaré Lisp, un
+lenguaje de programación, y compararé dos versiones de un mismo
+procesador basado en RISC-V.
 #+end_comment
 
-* Leer el primer elemento cuesta más que una lectura
+* Pedir el primer dato parece sencillo
 
-En Lisp, una variable puede contener la lista =(7 9)= o el entero =7=.
-Antes de leer el primer elemento, hay que distinguirlos.
+Imagina que le pides a un programa el primer elemento de una lista.
 
-\[
-  \mathtt{(7\ 9)} \quad\longrightarrow\quad
-  \boxed{\;7\mid\bullet\;} \longrightarrow \boxed{\;9\mid\mathtt{nil}\;}
-\]
-
-*Hoy, por software:* comprobar la etiqueta, obtener la dirección y
-leer el campo. Al recorrer la lista se repite la comprobación.
+#+begin_export beamer
+\begin{center}
+\begin{tikzpicture}
+  \node[detalle] at (2.1,3.55) {Dato recibido};
+  \node[detalle] at (6.7,3.55) {Comprobación};
+  \node[detalle] at (11.3,3.55) {Respuesta};
+  \foreach \y/\entrada/\comprobacion/\salida in {
+    2.45/{Lista: 7, 9}/{Sí, es una lista}/{Devuelve 7},
+    .85/{Número: 7}/{No es una lista}/{Señala un error}} {
+    \node[tarjeta,rotulo,minimum width=3.55cm,minimum height=1.14cm]
+      (entrada) at (2.1,\y) {\entrada};
+    \node[detalle] (comprobar) at (6.7,\y) {\comprobacion};
+    \node[foco,rotulo,minimum width=3.9cm,minimum height=1.14cm]
+      (salida) at (11.3,\y) {\salida};
+    \draw[flecha] (entrada) -- (comprobar);
+    \draw[flecha] (comprobar) -- (salida);
+  }
+\end{tikzpicture}
+\end{center}
+\mensaje{La idea: que el procesador compruebe y lea en un solo paso.}
+#+end_export
 
 #+begin_comment
-0:25–1:10 | El problema
-En el dibujo hay dos celdas. La primera guarda el siete y un enlace
-a la segunda. El siete de la izquierda, tomado por sí solo, es otra
-cosa: es un entero, no una dirección en la que se pueda leer. El
-intérprete los distingue porque reserva unos bits de cada palabra
-como etiqueta. Esa comprobación es necesaria para detectar errores.
-No propongo quitarla. La pregunta es si conviene hacerla en el mismo
-paso que la lectura. Si después hay que esperar a la memoria, puede
-que ahorremos instrucciones sin ganar apenas tiempo.
+0:30–1:20 | El problema
+Imaginemos que un programa recibe una lista con dos números, siete y
+nueve. Si le pedimos el primero, responde siete. Pero si recibe un
+siete suelto, la misma petición debe dar un error. Antes de leer, el
+programa tiene que distinguir un número de una lista. Al recorrer una
+lista larga, vuelve a hacer esa comprobación en cada paso. Quiero
+probar si el procesador puede comprobar el dato y leerlo con una sola
+instrucción. El programa seguiría dando las mismas respuestas y los
+mismos errores. Lo que mediremos es si hacer menos pasos se traduce en
+menos tiempo.
 #+end_comment
 
-* Tres operaciones que merece la pena comparar
+* Tres tareas que se repiten
 
-- *Enteros:* sumar o restar comprobando el tipo y el desbordamiento.
-- *Listas:* comprobar que el valor es una celda y leer su primer
-  campo o su enlace al resto de la lista.
-- *Memoria:* si un objeto antiguo pasa a apuntar a uno joven, marcar
-  el bloque donde se ha escrito la referencia.
-
-El recolector seguirá siendo software. Solo se asistirá el registro
-de la escritura.
+#+begin_export beamer
+\begin{center}
+\begin{tikzpicture}
+  \foreach \x/\titulo/\texto in {
+    2.05/Calcular/{Sumar y restar\\con enteros},
+    6.7/Recorrer listas/{Leer un dato o pasar\\al siguiente},
+    11.35/Gestionar memoria/{Marcar zonas\\que hay que revisar}} {
+    \begin{scope}[shift={(\x,0)}]
+      \fill[tarjeta] (-2.05,0) rectangle (2.05,4.0);
+      \node[rotulo] at (0,1.55) {\titulo};
+      \node[detalle] at (0,.74) {\texto};
+    \end{scope}
+  }
+  \draw[icono] (1.57,2.95)--(2.53,2.95) (2.05,2.47)--(2.05,3.43);
+  \draw[icono] (5.66,2.68) rectangle (6.19,3.22);
+  \draw[icono] (7.21,2.68) rectangle (7.74,3.22);
+  \draw[flecha] (6.30,2.95)--(7.10,2.95);
+  \draw[icono] (10.91,2.43)--(10.91,3.44)--(11.79,3.44)
+    --(11.79,2.43)--(11.35,2.69)--cycle;
+\end{tikzpicture}
+\end{center}
+\mensaje{Probar cada ayuda por separado y las tres juntas.}
+#+end_export
 
 #+begin_comment
-1:10–2:00 | Alcance
-Las máquinas Lisp ya incorporaban instrucciones para valores con
-etiquetas. Aquí no se trata de reproducir una máquina completa.
-Quiero aislar tres operaciones pequeñas en un núcleo RISC-V. Las dos
-primeras aparecen al calcular y recorrer listas. La tercera sirve
-para que el recolector encuentre objetos jóvenes que siguen en uso.
-Si una celda antigua guarda una referencia nueva, interesa recordar
-dónde se escribió: en la siguiente recolección bastará con revisar
-los bloques marcados de la zona antigua. Esa marca se hará en ambas
-versiones; lo que cambia es cuánto trabajo exige hacerla.
+1:20–2:10 | Qué se quiere probar
+Además de recorrer listas, probaré otras dos tareas. La primera es
+sumar o restar números enteros y comprobar que el resultado cabe. La
+segunda tiene que ver con la memoria. Cuando el programa modifica una
+referencia, a veces conviene dejar una marca. Es como poner un
+marcapáginas: más adelante podemos ir directamente a la zona que
+necesita revisión. La ayuda del procesador se limitará a poner esa
+marca. Probaré cada ayuda por separado porque el beneficio de hacer
+cuentas puede ser muy distinto del de recorrer una lista. Después las
+probaré juntas, como las usaría un programa.
 #+end_comment
 
-* Un mismo intérprete, dos versiones del procesador
+* El mismo programa, con ayuda y sin ella
 
-| Versión en la misma FPGA | Qué se ejecutará                       |
-|--------------------------+----------------------------------------|
-| RISC-V sin modificar     | Las tres operaciones por software      |
-| RISC-V ampliado          | Primero, el mismo programa sin ayudas  |
-| RISC-V ampliado          | Cada ayuda por separado y las tres juntas |
-
-*Misma frecuencia, memoria y entradas.* Antes de medir, ambas
-versiones deberán dar los mismos resultados y los mismos errores.
+#+begin_export beamer
+\begin{center}
+\begin{tikzpicture}
+  \node[tarjeta,rotulo,minimum width=3.0cm,minimum height=1.45cm]
+    (entrada) at (1.5,2) {Mismo\\programa};
+  \node[tarjeta,minimum width=4.55cm,minimum height=1.48cm]
+    (referencia) at (6.65,3.14) {};
+  \node[rotulo] at (6.65,3.40) {Diseño de referencia};
+  \node[detalle] at (6.65,2.87) {Solo por software};
+  \node[foco,minimum width=4.55cm,minimum height=1.48cm]
+    (ampliado) at (6.65,.86) {};
+  \node[rotulo] at (6.65,1.12) {Diseño ampliado};
+  \node[detalle] at (6.65,.59) {Con y sin las ayudas};
+  \node[tarjeta,rotulo,minimum width=3.2cm,minimum height=1.45cm]
+    (salida) at (11.8,2) {Comparar\\el tiempo total};
+  \draw[flecha] (entrada.east) -- (3.66,2) |- (referencia.west);
+  \draw[flecha] (3.66,2) |- (ampliado.west);
+  \draw[draw=acento,line width=1.1pt] (referencia.east) -|
+    (9.55,2) |- (ampliado.east);
+  \draw[flecha] (9.55,2) -- (salida.west);
+\end{tikzpicture}
+\end{center}
+\mensaje{Misma placa, mismos datos y misma frecuencia.}
+#+end_export
 
 #+begin_comment
-2:00–3:00 | El experimento
-Usaré una FPGA, es decir, una placa en la que puedo cambiar el
-circuito sin cambiar de equipo. En la Arty A7 probaré dos versiones
-del núcleo VexiiRiscv de 64 bits. Primero ejecutaré el mismo binario
-sin usar las instrucciones nuevas. Así puedo distinguir el coste de
-añadir el circuito del beneficio de usarlo. Después activaré una
-ayuda cada vez y por último las tres juntas. No supondré que sus
-ventajas se suman. Fijaré las entradas y el estado inicial de la
-memoria. Antes de cronometrar comprobaré, por ejemplo, que una suma
-fuera de rango produce el mismo error en las dos versiones. Un
-resultado rápido pero incorrecto no entra en la comparación.
+2:10–3:10 | Cómo se hará la comparación
+Usaré una placa que permite reconfigurar el circuito, una FPGA. En
+esa misma placa, a la misma frecuencia y con los mismos datos, haré
+funcionar primero el procesador original y después el ampliado. En
+el ampliado repetiré la prueba sin activar las ayudas, para separar
+el coste de añadir el circuito de la ventaja de usarlo. Antes de
+cronometrar comprobaré que ambas versiones dan los mismos resultados
+y detectan los mismos errores. Luego repetiré las medidas con tres
+programas de prueba: uno que hace muchas restas y llamadas, otro que
+construye listas y otro que las modifica. Mediré cuánto tarda cada
+programa completo. Así sabremos si el ahorro que buscamos se nota
+fuera de la operación aislada.
 #+end_comment
 
-* ¿Qué contaría como mejora?
+* ¿Cuándo compensaría el cambio?
 
-*Tres cargas distintas:* =TAK= hace llamadas y restas; =DERIV=
-construye listas; =DESTRUCT= modifica listas existentes.
+Metas para las tres ayudas juntas, frente al diseño original.
 
-| Criterio frente al control          | Umbral propuesto |
-|-------------------------------------+------------------|
-| Tiempo relativo (media geométrica)  | $\leq 0{,}90$    |
-| Tamaño del código del intérprete    |  Al menos 5 % menos |
-| Recursos lógicos de la FPGA (LUT)   |  Como máximo 15 % más |
-
-Se informará de cada prueba, aunque el promedio sea favorable.
+#+begin_export beamer
+\begin{center}
+\begin{tikzpicture}
+  \foreach \x/\estilo/\cifra/\medida/\limite in {
+    2.05/foco/10/{menos tiempo}/{como mínimo},
+    6.7/tarjeta/5/{menos código}/{como mínimo},
+    11.35/tarjeta/15/{más recursos\\en la placa}/{como máximo}} {
+    \begin{scope}[shift={(\x,0)}]
+      \fill[\estilo] (-2.05,0) rectangle (2.05,3.82);
+      \node[text=acento,font=\huge\bfseries] at (0,2.93) {\cifra\,\%};
+      \node[rotulo] at (0,1.89) {\medida};
+      \node[detalle] at (0,.68) {\limite};
+    \end{scope}
+  }
+\end{tikzpicture}
+\end{center}
+\mensaje{Cronometrar el programa entero y medir qué cuesta la mejora.}
+#+end_export
 
 #+begin_comment
-3:00–4:10 | Cómo leer las medidas
-Cronometraré al menos diez ejecuciones por prueba y versión, a la
-misma frecuencia. Para cada prueba dividiré la mediana del tiempo
-con las tres ayudas por la mediana del control. Si una prueba pasa
-de diez a nueve segundos, su cociente es cero coma nueve. Es un
-ejemplo del cálculo, no una predicción. Para el criterio conjunto
-usaré la media geométrica de los tres cocientes. Publicaré también
-los tres por separado: una mejora en listas podría ocultar una
-pérdida en aritmética. Los otros dos límites se refieren a los bytes
-de instrucciones del intérprete y a las tablas lógicas de la FPGA.
-Estimaré además la energía por ejecución. Y comprobaré la frecuencia
-máxima que admitiría cada circuito: una instrucción más potente puede
-hacer que todo el procesador tenga que ir más despacio.
+3:10–4:15 | Qué contaría como mejora
+Si un programa tarda diez segundos, pasar a nueve sería reducir su
+tiempo un diez por ciento. Es un ejemplo, no una predicción. Para
+resumir el cambio en las tres pruebas usaré un promedio. Mostraré
+los resultados uno por uno, porque un buen promedio puede ocultar
+un empeoramiento en alguna prueba. También miraré si las nuevas
+instrucciones reducen el tamaño del intérprete al menos un cinco
+por ciento y si el circuito requiere como máximo un quince por
+ciento más de recursos de la placa. Mediré a igual frecuencia y
+comprobaré por separado cuán rápido puede funcionar cada versión.
+Una tarea puede ahorrar pasos y, aun así, complicar el circuito
+hasta frenarlo.
 #+end_comment
 
-* Nueve meses para decidir qué instrucciones conservar
+* De la pregunta a una decisión
 
-- *Meses 1–2:* fijar la especificación y las pruebas.
-- *Meses 3–7:* construir la referencia, desarrollar las ayudas e
-  integrar ambos diseños en la placa.
-- *Meses 8–9:* medir y publicar el prototipo, los datos y el protocolo.
+#+begin_export beamer
+\mensaje{¿Qué tareas merece la pena llevar al procesador?}
+\vspace{.35cm}
+\begin{center}
+\begin{tikzpicture}
+  \draw[flecha] (2.05,1.6) -- (12.0,1.6);
+  \foreach \x/\cuando/\paso in {
+    2.05/{Meses 1 a 2}/{Definir las tareas\\y las pruebas},
+    6.7/{Meses 3 a 7}/{Construir y probar\\las dos versiones},
+    11.35/{Meses 8 a 9}/{Medir y publicar\\los resultados}} {
+    \fill[acento] (\x,1.6) circle[radius=.13cm];
+    \node[rotulo,text=acento] at (\x,2.22) {\cuando};
+    \node[detalle] at (\x,.70) {\paso};
+  }
+\end{tikzpicture}
+\end{center}
 
-*Conclusión buscada:* qué operaciones conviene llevar al procesador
-y cuáles conviene seguir haciendo por software.
+\normalsize Entregables: prototipo, medidas y pasos para repetirlas.
+#+end_export
 
 #+begin_comment
-4:10–5:00 | Cierre
-El primer paso será acordar qué debe devolver cada instrucción y
-probar en simulación que el intérprete arranca. Después construiré
-la referencia software y la compararé con el circuito, antes de
-integrarlo en la placa. Reservaré los dos últimos meses para medir y
-publicar lo necesario para repetir la comparación. El resultado útil
-no tiene por qué ser incorporar las tres ayudas. Si una reduce el
-tiempo y otra solo ocupa más lógica, la recomendación será distinta
-para cada una. Lo que quiero poder defender al final es qué merece
-un sitio en este procesador, para estas cargas, y con qué evidencia.
+4:15–5:00 | Cierre
+En nueve meses quiero pasar de la pregunta a una comparación que
+otros puedan repetir. Primero fijaré las tareas y las pruebas.
+Después construiré las dos versiones y reservaré los dos últimos
+meses para medir y publicar el prototipo y los datos. Puede que solo
+una ayuda merezca la pena, o que ninguna lo haga para estos
+programas. Cualquiera de esos resultados sirve si podemos decir con
+qué tareas ahorramos tiempo, cuánto circuito extra hace falta y en
+qué casos conviene seguir haciendo el trabajo por software. Esa es
+la decisión que quiero poder defender.
 #+end_comment
